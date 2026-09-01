@@ -1,10 +1,55 @@
 # ECM-JIRA Project Plan & Execution Strategy
 
+> ## ⚠️ HISTORICAL DOCUMENT — do not treat as a live plan
+>
+> **Written:** March 2026. **Status: complete.** **Last reviewed: 1 September 2026.**
+>
+> This is the plan for the one-off restructure that turned a monolithic
+> prototype into the current codebase. All nine phases landed. It is kept as a
+> record of *why the code is shaped the way it is* — nothing below is
+> outstanding work, and the "Current State" it describes has not existed since
+> around April 2026.
+>
+> **For what the code looks like today, read
+> [`ARCHITECTURE.md`](ARCHITECTURE.md).** For the conventions that came out of
+> this restructure and are now enforced by CI, read
+> [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+>
+> Two figures below are quoted a lot and are now badly out of date: `App.jsx`
+> was 3,068 lines and `server/index.js` 583 lines *before* this work. They are
+> now 303 and 288 lines respectively, and both are purely declarative.
+>
+> ### Outcome against the original success criteria
+>
+> Verified against `main` @ `8954753`:
+>
+> | Criterion | Target | Actual | |
+> |---|---|---|---|
+> | Max lines per JSX file | < 300 | **27 of 114 exceed it** | worst: `IssueDetailPage.jsx` 2,809, `WorkflowEditorPage.jsx` 1,831, `ProjectSettingsPage.jsx` 1,530 |
+> | `App.jsx` size | < 100 | **303** | providers + 50 routes, no logic |
+> | `server/index.js` size | < 60 | **288** | middleware chain + 89 mounts, no handlers |
+> | Zero prop drilling from App | 0 | **met, with one exception** | pages read state from 7 contexts, not props. The one route still passed props is `/projects`, and they are local shell state (a modal toggle and a refresh key), not drilled app state |
+> | Protected API routes | all non-auth | **met** | 73 mounts behind `[authGuard, loadUserRoles, resolveWorkspace]` |
+> | Test coverage on critical paths | > 60% | **never measured** | no coverage tooling is configured in `vite.config.js`, `package.json` or CI, so the number was never checked. What exists instead is volume: 170 frontend files / 1,651 tests and 172 backend files / 2,256 tests |
+>
+> The two shell-file misses are structural rather than drift: a 60-line file
+> cannot mount 75 routers, and the *intent* — no business logic in the shell —
+> holds for both. The per-page 300-line miss is real technical debt: several
+> pages accumulated well past it as features landed on top of them.
+>
+> ### Tasks that were never completed
+>
+> - **5.14 — "Delete monolithic `App.css`"** and **7.9 — "Delete old
+>   `appApi.js`"**. The import-replacement half of both landed (zero importers
+>   remain), but the files themselves survive as comment-only tombstones:
+>   `src/App.css` (1,058 bytes) and `src/api/appApi.js` (604 bytes). They are
+>   referenced nowhere in the repo except documentation. Safe to delete.
+
 ## Overview
 
 Restructure and modernize the ECM-JIRA application from a monolithic codebase into a well-organized, maintainable, and scalable project management tool.
 
-**Current State:** Working prototype with all features in monolithic files
+**Current State (as of March 2026):** Working prototype with all features in monolithic files
 **Target State:** Modular, testable, production-grade application
 
 ---

@@ -1,11 +1,37 @@
 # Automated Gates: ESLint & the flaky JL-93 lockout test (JL-172)
 
+> **Historical incident record. Written 11 July 2026; re-verified 1 September 2026.**
+>
+> Both faults below were fixed, and both fixes are still in the code. This is
+> kept because the *reasoning* is still load-bearing — particularly the
+> shared-`node_modules` warning in §1 and the state-isolation seam in §2, either
+> of which someone could undo without realising why it exists.
+>
+> **What changed since it was written** (details in each section):
+>
+> - `npm run lint` is no longer `eslint .` alone. It is
+>   `eslint . && stylelint "src/**/*.css"` — the typography-token gate (JL-416)
+>   rides on the same command.
+> - The corrupt `acorn-jsx` no longer reproduces in this workspace; the shared
+>   store now has a complete copy including `xhtml.js`.
+> - The CI `lint` job **is still `continue-on-error: true`**, so lint still does
+>   not block. But `npm run lint` now passes clean (verified below), which was
+>   the last precondition §1 left open for making it blocking.
+> - The suite totals quoted in §2 are long superseded. The backend suite was
+>   91 files / 1,293 tests then; it is **172 files / 2,256 tests** now, alongside
+>   **170 frontend files / 1,651 tests**.
+>
+> For the current state of the gates, see
+> [`../CONTRIBUTING.md`](../CONTRIBUTING.md#the-four-automated-gates).
+
 This document explains two CI/local-tooling issues that undermined the automated
 quality gates, their root causes, and how to verify each is healthy.
 
 ---
 
 ## 1. ESLint fails locally with `Cannot find module './xhtml'`
+
+**Status: resolved.** The pin is still in `package.json` and must stay.
 
 ### Symptom
 
@@ -31,11 +57,11 @@ install in the local `node_modules`**. `acorn-jsx/index.js` does
 package (a partial/incomplete extraction). ESLint's parser (`espree`) depends on
 `acorn-jsx`, so ESLint cannot even start.
 
-In this workspace the situation is aggravated because `node_modules` is a
+In this workspace the situation was aggravated because `node_modules` is a
 **Windows junction to a shared store** used across the whole worktree pipeline.
-The corrupt `acorn-jsx` lives in that shared store, so it cannot be repaired from
-inside an individual worktree (and must never be repaired with `npm install`
-there — an install mutates the shared store for every worktree).
+The corrupt `acorn-jsx` lived in that shared store, so it could not be repaired
+from inside an individual worktree (and must never be repaired with
+`npm install` there — an install mutates the shared store for every worktree).
 
 ### The fix that CI relies on (JL-99)
 
@@ -48,26 +74,22 @@ there — an install mutates the shared store for every worktree).
 ```
 
 A **clean install from the lockfile (`npm ci`)** honors this override and fetches
-a *complete* `acorn-jsx@5.3.2` (including `xhtml.js`), which resolves the error.
-This is exactly what CI does, which is why the lint step works in CI even though
-it fails against a corrupt local store. `npm ci` deletes `node_modules` and
-reinstalls deterministically from `package-lock.json`, so it cannot inherit the
-partial extraction that a plain `npm install` (or a shared junction) can leave
-behind.
+a *complete* `acorn-jsx@5.3.2` (including `xhtml.js`). This is exactly what CI
+does. `npm ci` deletes `node_modules` and reinstalls deterministically from
+`package-lock.json`, so it cannot inherit the partial extraction that a plain
+`npm install` (or a shared junction) can leave behind.
 
-### How to verify locally
+### Current state (verified 1 Sep 2026)
 
-In a **normal clone** (not a shared-junction worktree), from the repo root:
+The shared store now contains a complete `acorn-jsx` — `xhtml.js` is present —
+so the symptom does not reproduce. **Leave the `overrides` entry in place**: it
+is what makes the resolution deterministic, and removing it invites the same
+partial extraction back.
 
-```bash
-npm ci          # clean, lockfile-driven install; honors the acorn-jsx override
-npm run lint    # eslint . — should now run to completion
-```
-
-> ⚠️ Do **not** run `npm install` / `npm ci` inside a pipeline worktree whose
-> `node_modules` is a junction to the shared store — it corrupts the store for
-> every other worktree. Verify ESLint in a standalone clone instead, or rely on
-> the CI lint job.
+> ⚠️ Still true: do **not** run `npm install` / `npm ci` inside a pipeline
+> worktree whose `node_modules` is a junction to the shared store — it mutates
+> the store for every other worktree. A worktree with its own real
+> `node_modules` directory is fine to install into.
 
 ### CI status
 
@@ -78,77 +100,99 @@ npm run lint    # eslint . — should now run to completion
 - run: npm run lint
 ```
 
-So `npm run lint` **is** wired into CI. The job is currently marked
-`continue-on-error: true`, i.e. it **surfaces** lint problems but does **not
-block** the pipeline.
+So `npm run lint` **is** wired into CI. The job is **still** marked
+`continue-on-error: true`, i.e. it surfaces lint problems but does **not** block
+the pipeline. The `test` and `build` jobs do block.
 
-**Can it be made blocking now?** Yes — the prerequisite is in place. With the
-`acorn-jsx` override committed (JL-99) and CI using `npm ci`, the parser-load
-crash no longer occurs in CI, so the lint job now reflects *real* lint results
-rather than a tooling failure. The remaining step before flipping
-`continue-on-error: true` → removing it (making lint blocking) is a single green
-CI lint run confirming the codebase is actually clean under the current ruleset.
-Once a CI run shows `npm run lint` passing, delete the `continue-on-error: true`
-line from the `lint` job to restore lint as a hard gate. It is intentionally
-left non-blocking here because it cannot be verified from a shared-junction
-worktree (ESLint can't run locally), and flipping it blind risks breaking CI on
-a pre-existing violation unrelated to this ticket.
+**Can it be made blocking now? Yes — and the last prerequisite is now met.**
+The original blocker was a working parser in CI (in place since JL-99), and the
+local corruption is gone too. The remaining step was "a single green run
+confirming the codebase is actually clean under the current ruleset".
+
+That was run on 1 September 2026 against `main` @ `8954753`, in a standalone
+worktree with its own `node_modules`:
+
+```
+$ npm run lint
+> eslint . && stylelint "src/**/*.css"
+$ echo $?
+0
+```
+
+Both halves pass with zero findings. Deleting the `continue-on-error: true` line
+from the `lint` job should now be safe.
+
+One thing that has changed since this was written, and raises the stakes:
+`npm run lint` is now `eslint . && stylelint "src/**/*.css"`, and stylelint
+carries the typography-token hard gate (JL-416) over every stylesheet under
+`src/` bar the two token-definition sites. So **the stylelint gate currently does not block CI either.** Its Vitest
+counterpart, `src/test/TypographyTokens.JL394.test.js`, runs under the blocking
+`test` job and does — which is the only reason the typography ratchet has held.
+Flipping the lint job to blocking would close that asymmetry.
 
 ---
 
 ## 2. Flaky JL-93 login-lockout integration test
 
+**Status: resolved.** Both halves of the fix are still in the code —
+`setLoginLockout` at `server/routes/auth.js:41` and the `30000` timeout at
+`server/__tests__/security-middleware-JL93.test.js:319`.
+
 ### Symptom
 
 `server/__tests__/security-middleware-JL93.test.js` → the test
-*"429s once the identity is locked out after repeated bad passwords"* passes in
+*"429s once the identity is locked out after repeated bad passwords"* passed in
 isolation but could fail intermittently under the **full parallel backend
-suite** (`npx vitest run server/__tests__`).
+suite**.
 
 ### Root cause
 
 Two coupled factors:
 
-1. **Shared mutable singleton.** The login route
-   (`server/routes/auth.js`) used the process-wide `loginLockout` singleton from
+1. **Shared mutable singleton.** The login route (`server/routes/auth.js`) used
+   the process-wide `loginLockout` singleton from
    `server/middleware/loginLockout.js` directly. That singleton holds in-memory
-   failure counters. Any auth-touching suite that runs in the same worker can
-   leave state on it, so the integration test's determinism depended on nothing
-   else ever mutating the shared instance — a fragile assumption under parallel
-   execution.
-2. **Contention-driven duration.** The test performs **6 sequential
-   `supertest` round-trips**, each of which spins up a real HTTP server. In
-   isolation the whole test takes ~1.3s; under the full 91-file suite, CPU
-   contention inflates it to **7–8s** (measured). That is enough headroom over a
-   default per-test timeout to make the test time out and fail on a busy CI box.
+   failure counters. Any auth-touching suite in the same worker could leave
+   state on it, so the test's determinism depended on nothing else ever mutating
+   the shared instance — a fragile assumption under parallel execution.
+2. **Contention-driven duration.** The test performs **6 sequential `supertest`
+   round-trips**, each spinning up a real HTTP server. In isolation the test took
+   ~1.3s; under the full 91-file suite of the day, CPU contention inflated it to
+   **7–8s** — enough to blow the 5s default per-test timeout on a busy box.
 
-### The fix (`JL-172`)
+### The fix (JL-172)
 
-Both factors are addressed without weakening the assertion (still: 5 bad logins
-→ `401`, 6th → `429` with `Retry-After` and the "too many failed login" error):
+Both factors addressed without weakening the assertion (still: 5 bad logins →
+`401`, 6th → `429` with `Retry-After` and the "too many failed login" error):
 
-- **State isolation via an injection seam.** `server/routes/auth.js` now keeps
-  the active lockout tracker in a swappable module-level variable and exports
+- **State isolation via an injection seam.** `server/routes/auth.js` keeps the
+  active lockout tracker in a swappable module-level variable and exports
   `setLoginLockout(instance)` (call with no args to restore the shared default).
-  Production always uses the default singleton. The JL-93 integration test's
-  `beforeEach` injects a **fresh `createLoginLockout()` instance** (same default
-  config — 5 attempts) and `afterEach` restores the default. The route now
-  counts failures against a `Map` no other suite can see, so cross-suite state
-  leakage cannot affect it.
-- **Timeout headroom.** The slow supertest test is given an explicit `30000`ms
-  timeout so parallel-suite CPU contention can no longer turn its 7–8s runtime
-  into a spurious timeout failure.
+  Production always uses the default singleton. The test's `beforeEach` injects a
+  fresh `createLoginLockout()` instance and `afterEach` restores the default, so
+  the route counts failures against a `Map` no other suite can see.
+- **Timeout headroom.** The slow supertest test carries an explicit `30000`ms
+  timeout.
+
+Note that the second factor has since been addressed globally as well: JL-377
+raised the project-wide `testTimeout`/`hookTimeout` to **20s** and split the
+suite into `client`/`server` Vitest projects so backend tests no longer pay for
+a jsdom environment they never use. The per-test `30000` remains as belt and
+braces.
 
 ### How to verify
 
 ```bash
-# Isolated — 15/15:
+# Isolated — 15 tests in the file:
 npx vitest run server/__tests__/security-middleware-JL93.test.js
 
-# Full suite — the lockout test must pass consistently (run a few times):
-npx vitest run server/__tests__
+# Full backend project — the lockout test must pass consistently:
+npx vitest run --project server
 ```
 
-Verified for JL-172: 3 consecutive full-suite runs all green (1293/1293), with
-the lockout test passing every time (measured 7.1s / 7.3s / 8.3s — all now
-comfortably inside the 30s budget).
+Verified for JL-172 at the time: 3 consecutive full-suite runs all green
+(1,293/1,293), the lockout test passing every time at 7.1s / 7.3s / 8.3s.
+
+Re-verified 1 September 2026 on `main` @ `8954753`: `npx vitest run --project
+server` → **172 files / 2,256 tests, all passing**, 161s wall clock. The flake
+has not returned. Those totals supersede the 91-file / 1,293-test figures above.
