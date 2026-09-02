@@ -10,7 +10,7 @@
 // deliberately: they are the ones that would have to come back first if the
 // panels are ever restored, and a mock for an unimported module is a no-op.
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 const { mockState, mockHandleDelete } = vi.hoisted(() => ({
@@ -224,7 +224,9 @@ describe("JL-458 — everything else still renders", () => {
   it("still renders the issue title and the delete control", async () => {
     renderPage();
     expect(await screen.findByText("Deletable issue")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^delete issue$/i })).toBeInTheDocument();
+    // JL-446: Delete is in the "More actions" menu.
+    fireEvent.click(screen.getByRole("button", { name: /^more actions$/i }));
+    expect(screen.queryByRole("menuitem", { name: /^delete$/i })).toBeInTheDocument();
   });
 });
 

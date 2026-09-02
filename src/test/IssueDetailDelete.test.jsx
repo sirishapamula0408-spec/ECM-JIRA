@@ -182,7 +182,13 @@ function renderPage({ issue = baseIssue, perms = memberPerms } = {}) {
   )
 }
 
-const deleteButton = () => screen.queryByRole('button', { name: /^delete issue$/i })
+// JL-446: Clone and Delete live in the "More actions" menu of the action row.
+// Open it (when the user may see it at all) and look for the menu item.
+const openMoreActions = () => {
+  const more = screen.queryByRole('button', { name: /^more actions$/i })
+  if (more) fireEvent.click(more)
+}
+const deleteButton = () => { openMoreActions(); return screen.queryByRole('menuitem', { name: /^delete$/i }) }
 
 describe('IssueDetailPage — delete control gating (JL-228)', () => {
   beforeEach(() => {

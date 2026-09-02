@@ -31,7 +31,10 @@ import { getRealtimeClient } from '../../services/realtimeClient'
 import { MentionInput, MentionText } from '../../components/mentions/MentionInput'
 import { SmartText } from '../../components/common/SmartText'
 import { useConfirm } from '../../components/common/useConfirm'
-import { Button, Snackbar, Alert } from '@mui/material'
+import { Button, Snackbar, Alert, Menu, MenuItem, ListItemIcon } from '@mui/material'
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
+import ContentCopyIcon from '@mui/icons-material/ContentCopy'
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import PrintIcon from '@mui/icons-material/Print'
 import { buildIssuePrintHtml, openPrintWindow } from '../../utils/printDocument'
 import IconButton from '@mui/material/IconButton'
@@ -204,6 +207,18 @@ export function IssueDetailPage() {
   const [watcherCount, setWatcherCount] = useState(0)
   const [cloning, setCloning] = useState(false) // JL-158: clone-in-progress guard
   const [deleting, setDeleting] = useState(false) // JL-228: delete-in-progress guard
+  // JL-446: anchor for the action-row overflow menu. MUI Menu rather than the
+  // hand-rolled `.board-menu` pattern BoardPage uses — that one has no keyboard
+  // navigation, no focus trap and no Escape, and muiTheme.js already styles
+  // MuiMenu/MuiMenuItem, so this inherits the app's radius, shadow and sizing.
+  const [moreAnchor, setMoreAnchor] = useState(null)
+  const closeMore = useCallback(() => setMoreAnchor(null), [])
+  // JL-446: the DETAILS rail printed "None" four times — Epic, Labels, Fix
+  // Versions, Affects Versions — each taking a full row to report an absence.
+  // They now hide until asked for. A field holding a value ALWAYS shows, so
+  // this can never conceal real data; the toggle says how many are hidden so
+  // it is not a mystery either.
+  const [showEmptyFields, setShowEmptyFields] = useState(false)
   const [approvals, setApprovals] = useState([])
   // JL-360: the approval gate for a prospective transition. `approvalTarget` is the
   // status being checked; `approvalGate` is the server's verdict (required, quorum
@@ -346,6 +361,23 @@ export function IssueDetailPage() {
     }
     return null
   })()
+
+  // JL-446: how many DETAILS rows are currently hidden for being empty.
+  // Derived from the SAME conditions the four gates use, so the toggle can
+  // never claim to hide more or fewer than it actually does.
+  //
+  // It has to live BELOW `issue`, not up with the useState calls: `issue` is a
+  // const, so reading it earlier in the component body is a temporal-dead-zone
+  // error ("Cannot access 'issue' before initialization") that ESLint does not
+  // flag and only shows up when the page actually renders.
+  //
+  // Epic never applies to an Epic or a Sub-task, matching its own gate.
+  const epicFieldApplies = issue?.issueType !== 'Epic' && issue?.issueType !== 'Sub-task'
+  const emptyFieldCount =
+    (epicFieldApplies && !issue?.epicId ? 1 : 0) +
+    (labels.length === 0 ? 1 : 0) +
+    (fixVersions.length === 0 ? 1 : 0) +
+    (affectsVersions.length === 0 ? 1 : 0)
 
   // JL-233: dynamic tab title, e.g. "JL-233 · Fix login bug" (blank until the issue loads)
   usePageTitle(issue ? `${issue.key || `IT-${issue.id}`} · ${issue.title}` : '')
@@ -989,9 +1021,13 @@ export function IssueDetailPage() {
   // JL-228: delete this issue (project Member+ via canDeleteIssue) and navigate back
   async function handleDeleteIssue() {
     if (!issue?.id || deleting) return
+    // JL-446: name the TITLE as well as the key. "Delete ECM-7?" asks you to
+    // recognise an identifier; "Delete ECM-7 — Update documentation for API v2
+    // endpoints?" asks you to recognise the thing itself, which is the check
+    // that actually catches a misclick.
     if (!(await confirm({
       title: 'Delete issue?',
-      message: `Delete ${issue.key || `IT-${issue.id}`}? This cannot be undone.`,
+      message: `Delete ${issue.key || `IT-${issue.id}`} — "${issue.title}"? This cannot be undone.`,
       confirmLabel: 'Delete',
       danger: true,
     }))) return
@@ -1574,6 +1610,23 @@ export function IssueDetailPage() {
           <Button size="small" variant="outlined" startIcon={<PrintIcon />} onClick={handlePrintIssue}>
             Export PDF
           </Button>
+          {/* JL-446: Watch and Vote live here now, as icon + count. They report
+              ambient state rather than being actions you take on the issue, and
+              as labelled buttons they were two of the eight controls pushing the
+              action row onto a second line. Behaviour is unchanged — same
+              handlers, same counts, same toggle. */}
+          <button
+            className={`id-header-toggle${isWatching ? ' id-header-toggle--active' : ''}`}
+            type="button"
+            onClick={handleToggleWatch}
+            aria-pressed={isWatching}
+            title={isWatching ? 'Stop watching this issue' : 'Watch this issue'}
+            aria-label={`${isWatching ? 'Watching' : 'Watch'}, ${watcherCount} watcher${watcherCount === 1 ? '' : 's'}`}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            {watcherCount}
+          </button>
+          <VoteButton issueId={issue.id} compact />
           {viewers.length > 0 && (
             <div className="id-presence" title={`${viewers.map((v) => v.email).filter(Boolean).join(', ')} viewing`}>
               <div className="id-presence-avatars">
@@ -1648,24 +1701,53 @@ export function IssueDetailPage() {
                 Link issue
               </button>
             )}
-            {/* JL-284: clone creates a new issue — gated by canCreateIssue */}
-            {canCreateIssue && (
-              <button className="id-quick-btn" type="button" onClick={handleClone} disabled={cloning} title="Clone this issue">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                {cloning ? 'Cloning…' : 'Clone'}
-              </button>
-            )}
-            <button className={`id-quick-btn${isWatching ? ' id-quick-btn--active' : ''}`} type="button" onClick={handleToggleWatch}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              {isWatching ? 'Watching' : 'Watch'} ({watcherCount})
-            </button>
-            <VoteButton issueId={issue.id} />
-            {/* JL-228: delete issue — visible to project Member+ (canDeleteIssue); hidden for Viewers */}
-            {canDeleteIssue && (
-              <button className="id-quick-btn id-quick-btn--danger" type="button" onClick={handleDeleteIssue} disabled={deleting} title="Delete this issue" aria-label="Delete issue">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-                {deleting ? 'Deleting…' : 'Delete'}
-              </button>
+            {/* JL-446: Clone and Delete moved into the overflow menu below, and
+                Watch/Vote moved to the header beside Export PDF. The row carried
+                eight labelled buttons and wrapped onto two lines at 1280px
+                before any content appeared. What is left is the three actions
+                you actually take on an issue from here. */}
+            {(canCreateIssue || canDeleteIssue) && (
+              <>
+                <button
+                  className="id-quick-btn"
+                  type="button"
+                  onClick={(e) => setMoreAnchor(e.currentTarget)}
+                  aria-label="More actions"
+                  aria-haspopup="menu"
+                  aria-expanded={Boolean(moreAnchor)}
+                  title="More actions"
+                >
+                  <MoreHorizIcon fontSize="small" />
+                </button>
+                <Menu
+                  anchorEl={moreAnchor}
+                  open={Boolean(moreAnchor)}
+                  onClose={closeMore}
+                  anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                  transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                >
+                  {canCreateIssue && (
+                    <MenuItem
+                      onClick={() => { closeMore(); handleClone() }}
+                      disabled={cloning}
+                    >
+                      <ListItemIcon><ContentCopyIcon fontSize="small" /></ListItemIcon>
+                      {cloning ? 'Cloning…' : 'Clone'}
+                    </MenuItem>
+                  )}
+                  {/* JL-228: delete stays gated on canDeleteIssue — Viewers never see it. */}
+                  {canDeleteIssue && (
+                    <MenuItem
+                      onClick={() => { closeMore(); handleDeleteIssue() }}
+                      disabled={deleting}
+                      sx={{ color: 'var(--jira-danger-text)' }}
+                    >
+                      <ListItemIcon><DeleteOutlineIcon fontSize="small" sx={{ color: 'var(--jira-danger-text)' }} /></ListItemIcon>
+                      {deleting ? 'Deleting…' : 'Delete'}
+                    </MenuItem>
+                  )}
+                </Menu>
+              </>
             )}
           </div>
 
@@ -1720,7 +1802,10 @@ export function IssueDetailPage() {
           )}
 
           {!issue.parentId && (
-          <div className="id-section" ref={subtaskPanelRef}>
+          <div
+            className={`id-section${subtasks.length === 0 ? ' id-section--empty' : ''}`}
+            ref={subtaskPanelRef}
+          >
             <div className="id-subtask-header">
               <h3 className="id-section-title">Child issues</h3>
               {subtaskProgress.total > 0 && (
@@ -1730,9 +1815,7 @@ export function IssueDetailPage() {
                 </div>
               )}
             </div>
-            {subtasks.length === 0 ? (
-              <p className="id-empty-text">No child issues.</p>
-            ) : (
+            {subtasks.length === 0 ? null : (
               <ul className="id-subtask-list">
                 {subtasks.map((st) => (
                   <li key={st.id} className={`id-subtask-row${highlightedRow?.kind === 'subtask' && highlightedRow.id === st.id ? ' id-row-flash' : ''}`} onClick={() => navigate(issueHref(st))}>
@@ -1792,7 +1875,10 @@ export function IssueDetailPage() {
               that does not use the wiki is unaffected. */}
           <LinkedPages issueId={issue?.id} />
 
-          <div className="id-section" ref={linksPanelRef}>
+          <div
+            className={`id-section${links.length === 0 && !showLinkDialog ? ' id-section--empty' : ''}`}
+            ref={linksPanelRef}
+          >
             <div className="id-subtask-header">
               <h3 className="id-section-title">Linked issues</h3>
               {/* JL-284: add-link gated by canLinkIssues */}
@@ -1824,9 +1910,7 @@ export function IssueDetailPage() {
                 </div>
               </div>
             )}
-            {links.length === 0 ? (
-              <p className="id-empty-text">No linked issues.</p>
-            ) : (
+            {links.length === 0 ? null : (
               <ul className="id-subtask-list">
                 {links.map((l) => (
                   <li key={l.id} className={`id-subtask-row${highlightedRow?.kind === 'link' && highlightedRow.id === l.id ? ' id-row-flash' : ''}`}>
@@ -2202,7 +2286,8 @@ export function IssueDetailPage() {
               </div>
 
               {/* Epic — editable (JL-76; hidden for Epics and Sub-tasks) */}
-              {issue.issueType !== 'Epic' && issue.issueType !== 'Sub-task' && (
+              {/* JL-446: also hidden when empty, unless "Show more fields". */}
+              {issue.issueType !== 'Epic' && issue.issueType !== 'Sub-task' && (showEmptyFields || issue.epicId) && (
               <div className="id-detail-row">
                 <dt>Epic</dt>
                 <dd>
@@ -2235,7 +2320,8 @@ export function IssueDetailPage() {
               </div>
               )}
 
-              {/* Labels — editable (local only) */}
+              {/* Labels — editable (local only). JL-446: hidden when empty. */}
+              {(showEmptyFields || labels.length > 0) && (
               <div className="id-detail-row">
                 <dt>Labels</dt>
                 <dd>
@@ -2270,8 +2356,11 @@ export function IssueDetailPage() {
                   </InlineField>
                 </dd>
               </div>
+              )}
 
-              {/* JL-112: Fix Versions — multi-select tied to project releases */}
+              {/* JL-112: Fix Versions — multi-select tied to project releases.
+                  JL-446: hidden when empty. */}
+              {(showEmptyFields || fixVersions.length > 0) && (
               <div className="id-detail-row">
                 <dt>Fix Versions</dt>
                 <dd>
@@ -2309,8 +2398,11 @@ export function IssueDetailPage() {
                   </InlineField>
                 </dd>
               </div>
+              )}
 
-              {/* JL-112: Affects Versions — multi-select tied to project releases */}
+              {/* JL-112: Affects Versions — multi-select tied to project
+                  releases. JL-446: hidden when empty. */}
+              {(showEmptyFields || affectsVersions.length > 0) && (
               <div className="id-detail-row">
                 <dt>Affects Versions</dt>
                 <dd>
@@ -2348,6 +2440,7 @@ export function IssueDetailPage() {
                   </InlineField>
                 </dd>
               </div>
+              )}
 
               {/* Sprint — editable */}
               <div className="id-detail-row">
@@ -2377,6 +2470,23 @@ export function IssueDetailPage() {
                 </dd>
               </div>
             </dl>
+            {/* JL-446: the reveal for the fields hidden above. The count is
+                derived from the SAME conditions the four gates use, so it can
+                never claim to hide more or fewer than it does. When nothing is
+                empty the toggle does not render at all — an empty rail should
+                not advertise a control that would reveal nothing. */}
+            {emptyFieldCount > 0 && (
+              <button
+                className="id-details-toggle"
+                type="button"
+                onClick={() => setShowEmptyFields((v) => !v)}
+                aria-expanded={showEmptyFields}
+              >
+                {showEmptyFields
+                  ? 'Show fewer fields'
+                  : `Show more fields (${emptyFieldCount})`}
+              </button>
+            )}
           </div>
 
           {/* Dates */}

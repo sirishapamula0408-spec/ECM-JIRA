@@ -186,7 +186,14 @@ function renderPage({ perms }) {
 
 // Query helpers
 const attachBtn = () => screen.queryByRole('button', { name: /^attach$/i })
-const cloneBtn = () => screen.queryByRole('button', { name: /clone/i })
+// JL-446: Clone and Delete live in the "More actions" menu of the action row.
+// Open it (when the user may see it at all) and look for the menu item.
+const openMoreActions = () => {
+  const more = screen.queryByRole('button', { name: /^more actions$/i })
+  if (more) fireEvent.click(more)
+}
+// Opening the menu hides the rest of the page from role queries, so query this last.
+const cloneBtn = () => { openMoreActions(); return screen.queryByRole('menuitem', { name: /clone/i }) }
 const createSubtaskBtn = () => screen.queryByRole('button', { name: /create subtask/i })
 const addSubtaskBtn = () => screen.queryByRole('button', { name: /add sub-task/i })
 const linkIssueBtn = () => screen.queryByRole('button', { name: /link issue/i })

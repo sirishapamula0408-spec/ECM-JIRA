@@ -6,7 +6,12 @@ import { fetchVotes, voteIssue, unvoteIssue } from '../../api/voteApi'
  * Renders a thumbs-up quick button with the vote count; toggles the current
  * user's vote with an optimistic count update (server response reconciles).
  */
-export default function VoteButton({ issueId }) {
+/**
+ * JL-446: `compact` renders the header variant - icon + count only, matching
+ * the Watch toggle beside it. The labelled form stays the default so any other
+ * call site is unaffected; this is a prop, not a fork.
+ */
+export default function VoteButton({ issueId, compact = false }) {
   const [hasVoted, setHasVoted] = useState(false)
   const [count, setCount] = useState(0)
 
@@ -39,14 +44,17 @@ export default function VoteButton({ issueId }) {
 
   return (
     <button
-      className={`id-quick-btn${hasVoted ? ' id-quick-btn--active' : ''}`}
+      className={compact
+        ? `id-header-toggle${hasVoted ? ' id-header-toggle--active' : ''}`
+        : `id-quick-btn${hasVoted ? ' id-quick-btn--active' : ''}`}
       type="button"
       onClick={handleToggle}
       title={hasVoted ? 'Remove your vote' : 'Vote for this issue'}
       aria-pressed={hasVoted}
+      aria-label={compact ? `${hasVoted ? 'Voted' : 'Vote'}, ${count} vote${count === 1 ? '' : 's'}` : undefined}
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
-      {hasVoted ? 'Voted' : 'Vote'} ({count})
+      {compact ? count : `${hasVoted ? 'Voted' : 'Vote'} (${count})`}
     </button>
   )
 }

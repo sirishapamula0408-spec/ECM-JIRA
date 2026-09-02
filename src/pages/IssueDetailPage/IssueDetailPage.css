@@ -222,7 +222,84 @@
 
 .id-top-actions {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* JL-446: Watch and Vote moved out of the action row and into the header,
+   beside Export PDF, as icon + count. They are ambient state, not actions you
+   take on the issue, and as full-width labelled buttons they were two of the
+   eight controls forcing that row onto a second line. */
+.id-header-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--jira-border);
+  border-radius: var(--radius-sm);
+  background: var(--jira-surface);
+  color: var(--jira-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background var(--transition-fast) var(--ease-standard),
+    border-color var(--transition-fast) var(--ease-standard);
+}
+
+.id-header-toggle:hover {
+  background: var(--jira-menu-hover);
+}
+
+.id-header-toggle--active {
+  border-color: var(--jira-blue);
+  color: var(--jira-blue);
+  background: var(--jira-blue-soft);
+}
+
+/* JL-446: "Show more fields" at the foot of the DETAILS rail. */
+.id-details-toggle {
+  margin-top: var(--space-2);
+  padding: var(--space-1) 0;
+  border: none;
+  background: none;
+  color: var(--jira-blue);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  cursor: pointer;
+}
+
+.id-details-toggle:hover {
+  text-decoration: underline;
+}
+
+/* JL-446: an empty CHILD ISSUES / LINKED ISSUES section is one row carrying
+   only the add action, instead of a heading, a "No child issues." line and a
+   separate add link. */
+.id-section--empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.id-section--empty .id-section-title {
+  margin: 0;
+}
+
+.id-section-empty-add {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--jira-blue);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  cursor: pointer;
+}
+
+.id-section-empty-add:hover {
+  text-decoration: underline;
 }
 
 .id-action-btn {
@@ -948,12 +1025,12 @@
   margin: 0;
 }
 
+/* JL-446: label ABOVE value, not a fixed label column, so long labels such as
+   "Affects Versions" no longer wrap beside their value (Atlassian's issue view
+   stacks them the same way). */
 .id-detail-row {
-  display: grid;
-  grid-template-columns: 100px 1fr;
-  gap: 8px;
-  margin-bottom: 14px;
-  align-items: center;
+  display: block;
+  margin-bottom: var(--space-3);
 }
 
 .id-detail-row:last-child {
@@ -961,7 +1038,9 @@
 }
 
 .id-detail-row dt {
+  margin-bottom: 2px;
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
   color: #6b778c;
   font-weight: var(--font-weight-medium);
 }
