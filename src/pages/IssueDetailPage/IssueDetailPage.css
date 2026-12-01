@@ -236,10 +236,10 @@
   gap: var(--space-1);
   height: 28px;
   padding: 0 var(--space-2);
-  border: 1px solid var(--jira-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--jira-surface);
-  color: var(--jira-text-muted);
+  background: var(--surface);
+  color: var(--text-secondary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-sm);
   font-weight: var(--font-weight-medium);
@@ -249,13 +249,13 @@
 }
 
 .id-header-toggle:hover {
-  background: var(--jira-menu-hover);
+  background: var(--hover);
 }
 
 .id-header-toggle--active {
-  border-color: var(--jira-blue);
-  color: var(--jira-blue);
-  background: var(--jira-blue-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 /* JL-446: "Show more fields" at the foot of the DETAILS rail. */
@@ -264,7 +264,7 @@
   padding: var(--space-1) 0;
   border: none;
   background: none;
-  color: var(--jira-blue);
+  color: var(--primary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-sm);
   cursor: pointer;
@@ -292,7 +292,7 @@
   border: none;
   background: none;
   padding: 0;
-  color: var(--jira-blue);
+  color: var(--primary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-sm);
   cursor: pointer;
@@ -458,7 +458,7 @@
   font-size: var(--font-size-md);
   line-height: var(--line-height-md);
   font-weight: var(--font-weight-semibold);
-  color: var(--jira-text);
+  color: var(--text-primary);
 }
 
 /* Collapsible section title */

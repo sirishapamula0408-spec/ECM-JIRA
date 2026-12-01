@@ -612,22 +612,18 @@ body.board-col-resizing {
    article would carry them off with the cards.
 
    HEIGHT IS VIEWPORT-RELATIVE, not a fixed pixel cap, so it adapts instead of
-   clipping on a short screen or wasting a tall one. The subtrahend is the
-   chrome above and below the list plus a little slack, so the column's bottom
-   edge and rounded corner stay visible.
-
-   JL-396 re-measured it (Chromium, 900px high, 1280/1440/1920 wide): the list
-   starts 286px down the page and 17px of column/grid padding follows it, so
-   303px of chrome. 310 = 303 + 7px slack. The old 260 put a full column ~43px
-   below the fold. Re-measure in a browser, not jsdom, if the board's header or
-   controls rows change.
+   clipping on a short screen or wasting a tall one. The 260px subtrahend is the
+   chrome above and below the list: 65px topbar (64 + border), 32px .page
+   padding, ~40px board title row, ~40px controls row, 28px column header,
+   20px column padding, 6px .kanban-grid padding-bottom — ~231px — plus ~29px
+   slack so the column's bottom edge and rounded corner stay visible.
 
    The 140px floor is inside max(), not a separate min-height: it clamps the
    BOUND on a very short (or heavily zoomed) window without forcing a one-card
    column to be 140px tall. Short columns never overflow, so the max-height
    costs them nothing and shows no scrollbar at all. */
 .kanban-col-cards {
-  max-height: max(140px, calc(100vh - 310px));
+  max-height: max(140px, calc(100vh - 260px));
   overflow-y: auto;
   /* 2px of horizontal breathing room, pulled back out with a negative margin so
      cards sit exactly where they did before. A scroll container clips at its
