@@ -450,14 +450,15 @@
   margin-bottom: 28px;
 }
 
+/* JL-447: sentence case, 16px, semibold, primary text colour. These title
+   content (Description, Child issues, Linked issues, Activity); uppercase grey
+   made them read as field labels. The DETAILS rail labels stay uppercase. */
 .id-section-title {
   margin: 0 0 10px;
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-sm);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-md);
   font-weight: var(--font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-caps);
-  color: #6b778c;
+  color: var(--jira-text);
 }
 
 /* Collapsible section title */

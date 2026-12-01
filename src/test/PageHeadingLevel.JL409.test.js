@@ -173,7 +173,7 @@ describe('JL-409 — the shared rule is the single source of the treatment', () 
     }
     expect(
       offenders,
-      'page-title weight overrides. The shared rule sets 653 (JL-414); these diverge:\n' +
+      'page-title weight overrides. The shared rule sets --font-weight-heading; these diverge:\n' +
         offenders.join('\n'),
     ).toEqual([])
   })

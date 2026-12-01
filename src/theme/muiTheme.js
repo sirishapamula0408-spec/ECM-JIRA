@@ -35,11 +35,9 @@ const FONT_FAMILY = 'var(--font-family-sans, sans-serif)'
 // (29 was the legacy ADG3 value) and the missing 32px step added.
 const SIZE = { sm: 12, base: 14, md: 16, lg: 20, xl: 24, xxl: 28, xxxl: 32 }
 const LEADING = { sm: 16, base: 20, md: 20, lg: 24, xl: 28, xxl: 32, xxxl: 36 }
-// JL-414 (option B): `heading` is Atlassian's optical 653. It is expressible
-// only because Inter is a VARIABLE font (wght axis 100-900) — under the old
-// static system stack it would have rounded to whatever the platform had.
+// JL-447: `heading` is semibold, 600 (JL-414 had Atlassian's optical 653).
 // Keep in sync with --font-weight-heading in variables.css.
-const WEIGHT = { regular: 400, medium: 500, semibold: 600, heading: 653, bold: 700 }
+const WEIGHT = { regular: 400, medium: 500, semibold: 600, heading: 600, bold: 700 }
 
 const variant = (step, weight = WEIGHT.regular) => ({
   fontSize: `${SIZE[step]}px`,
@@ -103,7 +101,13 @@ export function buildMuiTheme(mode = 'light') {
       // JL-414: were variant('xs') at 11px; xs is retired, so both move to the
       // 12px step. This is the same accessibility raise, applied to MUI.
       caption: variant('sm'),
-      overline: { ...variant('sm', WEIGHT.medium), textTransform: 'uppercase' },
+      // JL-447: overline is uppercase and lives in JS, so stylelint never sees
+      // it. Same tracking as --letter-spacing-caps, read through the token.
+      overline: {
+        ...variant('sm', WEIGHT.medium),
+        textTransform: 'uppercase',
+        letterSpacing: 'var(--letter-spacing-caps, 0.05em)',
+      },
     },
   })
 }

@@ -204,11 +204,10 @@
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
 
-  /* JL-414 option B: Atlassian sets every heading and metric numeral to 653,
-     an optical weight on the variable-font wght axis. Under the old system
-     stack this was inexpressible and we documented 500/600 as a divergence.
-     Inter's axis runs 100-900, so 653 is now exact rather than approximated. */
-  --font-weight-heading: 653;
+  /* JL-447: headings are semibold, 600. JL-414 had set Atlassian's optical 653,
+     which on Inter (not Atlassian Sans) rendered heavier than Atlassian's own
+     headings. Keep in sync with WEIGHT.heading in src/theme/muiTheme.js. */
+  --font-weight-heading: 600;
 
   /* JL-414 — deliberate divergences from Atlassian, recorded per AC#5.
 
