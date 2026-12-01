@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLD — ECM JIRA Clone</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+  <style>
+    /* Local supplements — scoped, do not override the shared shell. */
+    .pill { display:inline-block; font-size:11px; line-height:1; padding:3px 7px; border-radius:999px; border:1px solid var(--border,#d0d7de); margin-left:6px; vertical-align:middle; }
+    .count-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:14px 0; }
+    .count-grid .stat { border:1px solid var(--border,#d0d7de); border-radius:10px; padding:12px 14px; }
+    .count-grid .stat b { display:block; font-size:24px; line-height:1.1; }
+    .count-grid .stat span { font-size:12px; opacity:.75; }
+    table.tight td, table.tight th { padding:5px 9px; font-size:13px; }
+    .role { font-weight:600; white-space:nowrap; }
+    .role.viewer { color:#5e6c84; }
+    .role.member { color:#0747a6; }
+    .role.admin  { color:#a54800; }
+    .role.token  { color:#403294; }
+    code.k { white-space:nowrap; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="logo">EJ</span>
+      <span>ECM JIRA Clone <span class="sub">— Technical Design</span></span>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="menu-toggle" aria-label="Toggle navigation" onclick="document.querySelector('.side-nav').classList.toggle('open')">☰</button>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="hld.html">HLD</a>
+        <a href="lld.html" class="active">LLD</a>
+        <a href="jira-lite-audit-observations.html">Audit</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side-nav">
+      <div class="side-title">Low-Level Design</div>
+      <ol>
+        <li><a href="#structure">1. Structure &amp; conventions</a></li>
+        <li><a href="#data-model">2. Data model (ER + catalog)</a></li>
+        <li><a href="#middleware">3. Middleware &amp; services</a></li>
+        <li><a href="#api">4. API reference</a></li>
+        <li><a href="#modules">5. Key module designs</a></li>
+        <li><a href="#frontend">6. Frontend architecture</a></li>
+        <li><a href="#errors">7. Errors, validation &amp; testing</a></li>
+        <li><a href="#build">8. Build / run / test / deploy</a></li>
+      </ol>
+      <div class="divider"></div>
+      <div class="side-title">Documents</div>
+      <ol class="cross-link">
+        <li><a href="hld.html">High-Level Design →</a></li>
+        <li><a href="jira-lite-audit-observations.html">Audit Observations →</a></li>
+        <li><a href="index.html">Home →</a></li>
+      </ol>
+    </aside>
+
+    <main class="content">
+      <div class="content-inner">
+
+        <div class="doc-hero">
+          <h1>Low-Level Design</h1>
+          <p class="doc-subtitle">The how — internals, signatures, the full data model, and module mechanics.</p>
+          <div class="meta-row">
+            <span><b>System:</b> ECM JIRA Clone (JIRA Lite)</span>
+            <span><b>Scope:</b> Implementation-level design</span>
+            <span><b>Companion:</b> <a href="hld.html">High-Level Design</a></span>
+            <span><b>Last updated:</b> 2026-07-20 (<code>origin/main</code>)</span>
+          </div>
+        </div>
+
+        <div class="note">
+          <b>Reading note</b>
+          Function signatures below are one-liners for orientation only — they mirror the real exports in
+          <code>server/</code> and <code>src/</code> but omit bodies. This is a design reference, not source.
+          Numbers are grounded in <code>origin/main</code> (last updated <b>2026-07-20</b>):
+          <b>71 route modules</b>, <b>21 services</b>, <b>12 middleware</b>, <b>~102 tables</b>, <b>~384 endpoints</b>.
+        </div>
+
+        <div class="note">
+          <b>What changed in this revision (2026-07-20)</b>
+          Grew from 41→<b>71 routers</b>, 5→<b>21 services</b>, 6→<b>12 middleware</b>, 56→<b>~102 tables</b>,
+          208→<b>~384 endpoints</b>. Newly documented internals: the security/observability belt
+          (<code>securityHeaders</code>, <code>rateLimit</code>, <code>loginLockout</code>, <code>ipAllowlist</code>,
+          <code>corsAllowList</code>, <code>requestLogger</code>), the real-time hub (<code>realtime.js</code> —
+          <code>RoomHub</code> + <code>createRealtimeServer</code>/<code>publish</code>), the automation
+          <code>scheduler</code>, live SSO (<code>sso.js</code>) + SCIM, the hash-chained <code>auditLog</code> service,
+          pluggable attachment <code>storage</code> (disk/S3), <code>projectAccess</code>
+          (<code>requireProjectRead</code>/<code>requireProjectWrite</code>/<code>canAccessProject</code>), plus the
+          new data-model groups (ITSM, security, reporting, extensibility) and the dual deploy path.
+        </div>
+
+        <div class="count-grid">
+          <div class="stat"><b>71</b><span>route modules</span></div>
+          <div class="stat"><b>~384</b><span>HTTP endpoints</span></div>
+          <div class="stat"><b>~102</b><span>PostgreSQL tables</span></div>
+          <div class="stat"><b>21</b><span>domain services</span></div>
+          <div class="stat"><b>12</b><span>middleware</span></div>
+          <div class="stat"><b>170+</b><span>test files</span></div>
+        </div>
+
+        <!-- 1 -->
+        <section id="structure" class="section">
+          <h2>1. Backend structure &amp; conventions</h2>
+          <p>The Express app (<code>server/index.js</code>) mounts, in order: a security/observability belt for all
+            traffic, a <code>25mb</code> JSON body parser (sized for base64 attachment uploads, capturing
+            <code>req.rawBody</code> so webhook HMAC can be verified over exact bytes), health/ready probes, the public
+            <code>/api/auth</code>, <code>/api/public</code>, <code>/api/inbound-email</code>, <code>/scim/v2</code> and
+            <code>/api/docs</code> routers, then every protected router behind the shared <code>protect</code> chain,
+            optional static serving of <code>dist/</code>, and finally the terminal error handler. After
+            <code>initializeDatabase()</code> resolves it starts the listener, the in-process automation
+            <code>scheduler</code> (skipped under test), and attaches the <code>/ws</code> realtime hub to the live HTTP
+            server.</p>
+
+          <h3>The security / observability belt</h3>
+          <p>Mounted before any route, applied to every request: <code>requestLogger</code> (correlation id + structured
+            access log) → <code>securityHeaders</code> (CSP + hardening) → <code>corsAllowList</code> (strict, empty
+            list ⇒ permissive dev default) → <code>ipAllowlist</code> (no-op unless <code>IP_ALLOWLIST</code> set) →
+            <code>rateLimit</code> on <code>/api</code> (with a tighter limiter + login lockout scoped to
+            <code>/api/auth</code>). Fail-fast boot checks (<code>assertRequiredEnv</code>, <code>assertValidConfig</code>)
+            refuse to start in production with a missing/weak <code>JWT_SECRET</code>.</p>
+
+          <h3>The <code>protect</code> chain</h3>
+          <p>All session-authenticated routers are mounted behind a three-middleware spread:</p>
+          <pre class="code"><code>const protect = [authGuard, loadUserRoles, resolveWorkspace]
+app.use('/api/issues', ...protect, issueRoutes)
+// authGuard      → verifies JWT, sets req.user = { id, email }
+// loadUserRoles  → adds req.user.memberId, workspaceRole, isOwner
+// resolveWorkspace → sets req.workspaceId from X-Workspace-Id / default (best-effort)</code></pre>
+          <p>Many routers share a mount prefix. Under <code>/api/issues</code>: <code>issues.js</code>,
+            <code>comments.js</code>, <code>watchers.js</code>, <code>votes.js</code>. Under a bare <code>/api</code>
+            (with absolute sub-paths such as <code>/projects/:id/labels</code>): labels, importExport, biExport,
+            attachments, issueLinks, dependencies, worklogs, customFields, components, automation, workflowTransitions,
+            releases, goals, issueConfig, fieldConfig, screenSchemes, issueTypeSchemes, boardConfig, sla, queues,
+            gitIntegration, cicd, schemes, securityLevels, assets, marketplace, portal, incidents, kb, favorites,
+            dashboardGadgets, reportBuilder, portfolio, timeInStatusReports, advancedRoadmap, auditLog, securityPolicy.
+            Token-, secret- and IdP-authenticated routers (<code>/api/public</code>, <code>/scim/v2</code>,
+            <code>/api/inbound-email</code>, the Git webhook) mount <em>before</em> the protect chain.</p>
+
+          <h3>Conventions cheat-sheet</h3>
+          <div class="table-wrap">
+            <table class="wide">
+              <thead><tr><th>Convention</th><th>Where</th><th>Behavior</th></tr></thead>
+              <tbody>
+                <tr><td>Async error safety</td><td><code>asyncHandler(fn)</code></td><td>Wraps every async handler; <code>Promise.resolve(fn(...)).catch(next)</code> forwards rejections to the error handler.</td></tr>
+                <tr><td>Placeholder conversion</td><td><code>convertPlaceholders(sql)</code></td><td>Rewrites SQLite <code>?</code> to PostgreSQL <code>$1,$2,…</code>, skipping <code>?</code> inside single-quoted string literals. Routes stay written with <code>?</code>.</td></tr>
+                <tr><td>Auto-RETURNING</td><td><code>run(sql, params)</code></td><td>For INSERTs lacking <code>RETURNING</code>, appends <code>RETURNING id</code>; returns SQLite-shaped <code>{ lastID, changes }</code>.</td></tr>
+                <tr><td>Read helpers</td><td><code>all()</code> / <code>get()</code></td><td><code>all</code> returns <code>rows</code>; <code>get</code> returns <code>rows[0] || null</code>.</td></tr>
+                <tr><td>Idempotent migrations</td><td><code>columnExists()</code> / <code>tableExists()</code></td><td>Guard <code>ALTER TABLE ADD COLUMN</code> and constraint widening at startup (via <code>information_schema</code>).</td></tr>
+                <tr><td>Boolean / time / JSON</td><td>SQL literals</td><td>Use <code>TRUE</code>/<code>FALSE</code>, <code>NOW()</code>, <code>::jsonb</code> casts.</td></tr>
+                <tr><td>Idempotent inserts</td><td><code>ON CONFLICT DO NOTHING</code></td><td>e.g. watcher auto-watch, issue-wiki links, default workspace seed.</td></tr>
+                <tr><td>Connection pool</td><td><code>pg.Pool</code></td><td><code>max:10</code>, idle 30s, connect timeout 5s; <code>SIGINT/SIGTERM</code> close the pool.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="warn">
+            <b>Composite-PK gotcha</b>
+            Tables without an <code>id</code> column (e.g. <code>issue_labels</code>, composite PK) must add an explicit
+            <code>RETURNING &lt;col&gt;</code>, otherwise <code>run()</code> injects <code>RETURNING id</code> and errors.
+          </div>
+        </section>
+
+        <!-- 2 -->
+        <section id="data-model" class="section">
+          <h2>2. Data model</h2>
+          <p>The schema is created by <code>initializeDatabase()</code> in <code>server/db.js</code> — <b>~102 tables</b>
+            plus idempotent column migrations (guarded by <code>columnExists()</code>/<code>tableExists()</code> and a
+            <code>schema_migrations</code> ledger) and default seeds. The ER diagram shows the core work-item cluster;
+            the full catalog (grouped by domain) follows.</p>
+
+          <h3>Core work-item ER model</h3>
+          <pre class="mermaid">
+erDiagram
+    WORKSPACES ||--o{ PROJECTS : scopes
+    WORKSPACES ||--o{ MEMBERS : scopes
+    MEMBERS ||--o{ PROJECT_MEMBERS : "joins as"
+    PROJECTS ||--o{ PROJECT_MEMBERS : has
+    PROJECTS ||--o| MEMBERS : "led by"
+    PROJECTS ||--o{ ISSUES : contains
+    SPRINTS ||--o{ ISSUES : groups
+    SPRINTS ||--o{ SPRINT_SCOPE : "snapshots"
+    ISSUES ||--o{ ISSUES : "parent / epic of"
+    ISSUES ||--o{ COMMENTS : has
+    ISSUES ||--o{ ISSUE_HISTORY : "audits"
+    ISSUES ||--o{ SPRINT_SCOPE : "tracked in"
+    RELEASES ||--o{ ISSUES : "fixed in"
+    USERS ||--o| PROFILE : has
+
+    WORKSPACES { int id PK
+      string slug UK
+      string owner_email }
+    MEMBERS { int id PK
+      string email
+      string role
+      bool is_owner
+      int workspace_id FK }
+    PROJECTS { int id PK
+      string key UK
+      int lead_member_id FK
+      int workspace_id FK
+      int permission_scheme_id FK }
+    PROJECT_MEMBERS { int id PK
+      int project_id FK
+      int member_id FK
+      string role }
+    SPRINTS { int id PK
+      bool is_started
+      timestamptz start_date
+      timestamptz completed_at }
+    ISSUES { int id PK
+      string issue_key
+      string status
+      string issue_type
+      int parent_id FK
+      int epic_id FK
+      int sprint_id FK
+      int project_id FK
+      int release_id FK
+      int story_points }
+    SPRINT_SCOPE { int id PK
+      int sprint_id FK
+      int issue_id FK
+      int points
+      timestamptz removed_at }
+    ISSUE_HISTORY { int id PK
+      int issue_id FK
+      string field
+      string old_value
+      string new_value }
+    COMMENTS { int id PK
+      int issue_id FK
+      string author }
+    RELEASES { int id PK
+      int project_id FK
+      string status }
+    USERS { int id PK
+      string email UK
+      bool mfa_enabled }
+    PROFILE { int id PK
+      int user_id FK }
+          </pre>
+          <p class="diagram-caption">Core domain. <code>issues.parent_id</code> (sub-tasks, CASCADE) and
+            <code>issues.epic_id</code> (Epic→Story, SET NULL) are both self-FKs; <code>sprint_scope</code> is the
+            per-day burndown snapshot; <code>issue_history</code> is the JL-82 audit log.</p>
+
+          <h3>Full table catalog (~102 tables by domain)</h3>
+
+          <h4>Core work items &amp; agile <span class="pill">14</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>users</code></td><td>email UK, password_hash, mfa_secret, mfa_enabled</td><td>—</td></tr>
+              <tr><td><code>members</code></td><td>name, email, role, status, is_owner, workspace_id</td><td>workspace_id → workspaces SET NULL</td></tr>
+              <tr><td><code>projects</code></td><td>name, key UK, type, lead, avatar_color, workspace_id, permission_scheme_id, notification_scheme_id</td><td>lead_member_id → members SET NULL; scheme FKs SET NULL</td></tr>
+              <tr><td><code>project_members</code></td><td>role; UNIQUE(project_id, member_id)</td><td>project_id, member_id → CASCADE</td></tr>
+              <tr><td><code>sprints</code></td><td>name, date_range, is_started, start_date, end_date, completed_at</td><td>—</td></tr>
+              <tr><td><code>issues</code></td><td>issue_key, title, status, issue_type CHECK(Epic/Story/Bug/Task/Sub-task), priority, assignee, reporter, story_points, original_estimate_minutes, due/start_date, resolution, environment, components</td><td>sprint_id / project_id / release_id SET NULL; parent_id CASCADE; epic_id SET NULL</td></tr>
+              <tr><td><code>sprint_scope</code></td><td>points, added_at, removed_at (burndown snapshot)</td><td>sprint_id, issue_id → CASCADE</td></tr>
+              <tr><td><code>member_capacity</code></td><td>assignee, capacity_points; UNIQUE(assignee, sprint_id)</td><td>sprint_id → sprints CASCADE</td></tr>
+              <tr><td><code>comments</code></td><td>author, text, created_at</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>issue_history</code></td><td>field, old_value, new_value, actor, changed_at</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>activity</code></td><td>actor, action, activity_type, happened_at</td><td>project_id / issue_id → SET NULL</td></tr>
+              <tr><td><code>roadmap_epics</code></td><td>name, phase, start/end_date</td><td>project_id → SET NULL</td></tr>
+              <tr><td><code>workflows</code></td><td>issue_type, workflow_name, workflow_status (legacy static)</td><td>—</td></tr>
+              <tr><td><code>filters</code></td><td>name, owner_email, criteria jsonb, is_starred</td><td>—</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Auth, tenancy &amp; schemes <span class="pill">12</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>password_reset_tokens</code></td><td>token UK, expires_at, used</td><td>user_id → users CASCADE</td></tr>
+              <tr><td><code>oauth_identities</code></td><td>provider, provider_user_id; UNIQUE(provider, provider_user_id)</td><td>user_id → users CASCADE</td></tr>
+              <tr><td><code>profile</code></td><td>full_name, job_title, department, timezone, avatar_url</td><td>user_id → users CASCADE</td></tr>
+              <tr><td><code>api_tokens</code></td><td>token_prefix, token_hash UK (SHA-256), scopes, revoked, last_used_at</td><td>member_id → members CASCADE</td></tr>
+              <tr><td><code>invitations</code></td><td>email, role, token UK, status CHECK(pending/accepted/revoked), expires_at</td><td>—</td></tr>
+              <tr><td><code>workspaces</code></td><td>name, slug UK, owner_email</td><td>—</td></tr>
+              <tr><td><code>workspace_members</code></td><td>member_email, role; UNIQUE(workspace_id, member_email)</td><td>workspace_id → workspaces CASCADE</td></tr>
+              <tr><td><code>permission_schemes</code></td><td>name, is_default</td><td>—</td></tr>
+              <tr><td><code>permission_grants</code></td><td>permission_key, role; UNIQUE(scheme_id, permission_key, role)</td><td>scheme_id → permission_schemes CASCADE</td></tr>
+              <tr><td><code>notification_schemes</code></td><td>name, is_default</td><td>—</td></tr>
+              <tr><td><code>notification_rules</code></td><td>event_key, notify_role; UNIQUE(scheme_id, event_key, notify_role)</td><td>scheme_id → notification_schemes CASCADE</td></tr>
+              <tr><td><code>notification_preferences</code></td><td>user_email UK, in_app, email_enabled, email_digest, muted_types jsonb</td><td>—</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Collaboration <span class="pill">11</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>mentions</code></td><td>mentioned_email</td><td>comment_id → comments CASCADE</td></tr>
+              <tr><td><code>notifications</code></td><td>recipient_email, type, title, message, is_read, actor_email</td><td>issue_id / project_id → CASCADE</td></tr>
+              <tr><td><code>watchers</code></td><td>user_email; UNIQUE(issue_id, user_email)</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>approval_rules</code></td><td>from_status, to_status, required_approvals, approver_role; UNIQUE(project_id, from, to)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>approvals</code></td><td>from/to_status, approver_email, decision CHECK(approved/rejected/pending)</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>shared_dashboards</code></td><td>name, owner_email, visibility, layout jsonb</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>webhooks</code></td><td>name, url, secret, events jsonb, is_active, created_by</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>webhook_logs</code></td><td>event, payload jsonb, response_status, response_body, success</td><td>webhook_id → webhooks CASCADE</td></tr>
+              <tr><td><code>wiki_pages</code></td><td>title, content, created_by, updated_by</td><td>project_id CASCADE; parent_id → wiki_pages SET NULL</td></tr>
+              <tr><td><code>wiki_page_versions</code></td><td>version_number, title, content, edited_by</td><td>page_id → wiki_pages CASCADE</td></tr>
+              <tr><td><code>issue_wiki_links</code></td><td>UNIQUE(issue_id, wiki_page_id)</td><td>both → CASCADE</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Core-PM extensions (Theme-1) <span class="pill">10</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>labels</code></td><td>name, color; UNIQUE(project_id, name)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>issue_labels</code></td><td>composite PK (issue_id, label_id)</td><td>both → CASCADE</td></tr>
+              <tr><td><code>attachments</code></td><td>filename, mime_type, size_bytes, storage_path, uploaded_by</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>issue_links</code></td><td>link_type; UNIQUE(source, target, type)</td><td>source/target_issue_id → issues CASCADE</td></tr>
+              <tr><td><code>worklogs</code></td><td>author, time_spent_minutes, description</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>custom_fields</code></td><td>name, field_type CHECK(text/number/date/dropdown), options jsonb</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>issue_custom_field_values</code></td><td>value; UNIQUE(issue_id, field_id)</td><td>both → CASCADE (EAV)</td></tr>
+              <tr><td><code>automation_rules</code></td><td>name, trigger_type, condition_value, action_type, action_value, enabled</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>automation_logs</code></td><td>status, message</td><td>rule_id → automation_rules CASCADE</td></tr>
+              <tr><td><code>workflow_transitions</code></td><td>from/to_status, validators jsonb, post_functions jsonb</td><td>project_id → projects CASCADE</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Config, delivery &amp; integrations <span class="pill">9</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>issue_priorities</code></td><td>name, position, color (project_id NULL = global)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>issue_statuses</code></td><td>name, position, color, category CHECK(todo/inprogress/done)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>board_configs</code></td><td>swimlane_by, wip_limits jsonb, quick_filters jsonb; UNIQUE project_id</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>releases</code></td><td>name, release_date, status CHECK(unreleased/released)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>goals</code></td><td>objective, owner, status CHECK(on_track/at_risk/off_track/done), due_date</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>key_results</code></td><td>title, target_value, current_value, unit</td><td>goal_id CASCADE; issue_id → issues SET NULL</td></tr>
+              <tr><td><code>sla_policies</code></td><td>priority, target_hours, applies_to CHECK(resolution/response)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>git_links</code></td><td>link_type CHECK(branch/commit/pull_request), ref, url, author</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>ci_builds</code></td><td>pipeline, branch, commit_ref, status CHECK(pending/running/success/failed/canceled), duration_seconds</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>deployments</code></td><td>environment, version, status, deployed_at</td><td>project_id → projects CASCADE</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Security, sessions &amp; audit <span class="pill">10</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>user_sessions</code></td><td>session_token, device, ip, expires_at, revoked (JL-133)</td><td>user_id → users CASCADE</td></tr>
+              <tr><td><code>security_levels</code></td><td>name, scheme; issue-level security (JL-131)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>security_policy</code></td><td>password policy, MFA/session settings (JL-134)</td><td>workspace_id → workspaces CASCADE</td></tr>
+              <tr><td><code>scim_groups</code></td><td>display_name, external_id (SCIM 2.0, JL-130)</td><td>—</td></tr>
+              <tr><td><code>scim_group_members</code></td><td>group→member mapping</td><td>group_id → scim_groups CASCADE</td></tr>
+              <tr><td><code>audit_log</code></td><td>seq, actor, action, target, metadata jsonb, prev_hash, entry_hash (SHA-256 chain, JL-132)</td><td>—</td></tr>
+              <tr><td><code>audit_checkpoint</code></td><td>purged_through_seq, last_hash (chain anchor)</td><td>—</td></tr>
+              <tr><td><code>user_audit_log</code></td><td>per-user security events</td><td>user_id → users SET NULL</td></tr>
+              <tr><td><code>workspace_settings</code></td><td>key/value workspace configuration (JL-211)</td><td>workspace_id → workspaces CASCADE</td></tr>
+              <tr><td><code>oncall_schedules</code> / <code>oncall_shifts</code></td><td>rotation + shift windows (on-call)</td><td>→ CASCADE</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>ITSM &amp; service management <span class="pill">11</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>portal_requests</code></td><td>reporter, summary, status, request_type (customer portal, JL-140)</td><td>project_id → projects CASCADE; issue_id → SET NULL</td></tr>
+              <tr><td><code>request_types</code></td><td>name, icon, fields jsonb</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>queues</code></td><td>name, jql/filter, position (agent queues)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>incidents</code></td><td>severity, status, started_at, resolved_at</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>incident_timeline</code></td><td>event, note, at</td><td>incident_id → incidents CASCADE</td></tr>
+              <tr><td><code>inbound_email_settings</code></td><td>mailbox → project mapping, default type (JL-148)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>inbound_email_log</code></td><td>from, subject, processed, created issue</td><td>issue_id → issues SET NULL</td></tr>
+              <tr><td><code>assets</code> / <code>asset_types</code></td><td>CMDB assets + typed schema (JL-142)</td><td>→ CASCADE</td></tr>
+              <tr><td><code>issue_assets</code></td><td>issue↔asset link</td><td>both → CASCADE</td></tr>
+              <tr><td><code>kb_articles</code> / <code>kb_categories</code></td><td>knowledge-base content + tree (JL-144)</td><td>→ CASCADE</td></tr>
+            </tbody>
+          </table></div>
+
+          <h4>Issue config, reporting &amp; extensibility <span class="pill">20+</span></h4>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Table</th><th>Key columns</th><th>Important FKs</th></tr></thead>
+            <tbody>
+              <tr><td><code>components</code> / <code>issue_components</code></td><td>project components + issue membership</td><td>project_id / issue_id → CASCADE</td></tr>
+              <tr><td><code>issue_votes</code></td><td>voter_email; UNIQUE(issue_id, voter) (JL-214)</td><td>issue_id → issues CASCADE</td></tr>
+              <tr><td><code>issue_versions</code></td><td>affects/fix version</td><td>→ CASCADE</td></tr>
+              <tr><td><code>comment_reactions</code></td><td>emoji, user (JL-139)</td><td>comment_id → comments CASCADE</td></tr>
+              <tr><td><code>field_configurations</code></td><td>field visibility/required (JL-77/78)</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>screen_schemes</code> / <code>screen_scheme_fields</code></td><td>screen layouts per operation</td><td>→ CASCADE</td></tr>
+              <tr><td><code>issue_type_schemes</code></td><td>allowed types per project</td><td>project_id → projects CASCADE</td></tr>
+              <tr><td><code>roadmap_dependencies</code></td><td>from/to issue, dependency type (advanced roadmap, JL-125)</td><td>→ CASCADE</td></tr>
+              <tr><td><code>cross_project_boards</code></td><td>name, project filter, config jsonb</td><td>—</td></tr>
+              <tr><td><code>list_views</code> / <code>filter_favorites</code> / <code>project_favorites</code></td><td>saved views &amp; stars</td><td>→ CASCADE / SET NULL</td></tr>
+              <tr><td><code>saved_reports</code></td><td>report-builder definitions jsonb (JL-155)</td><td>project_id → SET NULL</td></tr>
+              <tr><td><code>team_capacity</code></td><td>team/sprint capacity (advanced roadmap)</td><td>→ CASCADE</td></tr>
+              <tr><td><code>sprint_templates</code> / <code>sprint_retros</code></td><td>reusable sprint config + retrospectives</td><td>→ CASCADE</td></tr>
+              <tr><td><code>marketplace_apps</code> / <code>installed_apps</code> / <code>plugin_manifests</code></td><td>app catalog + install state + manifests</td><td>→ CASCADE</td></tr>
+              <tr><td><code>schema_migrations</code></td><td>version, name, applied_at (migration ledger)</td><td>—</td></tr>
+            </tbody>
+          </table></div>
+
+          <div class="note">
+            <b>Query conventions</b> Routes are written with SQLite-style <code>?</code> placeholders;
+            <code>convertPlaceholders()</code> rewrites them to <code>$n</code>. INSERTs auto-append <code>RETURNING id</code>
+            via <code>run()</code>. Legacy <code>CHECK</code> constraints on <code>issues.status</code>/<code>priority</code>
+            are dropped at startup (JL-78) so configured per-project values are accepted — validation moved to the route layer.
+          </div>
+        </section>
+
+        <!-- 3 -->
+        <section id="middleware" class="section">
+          <h2>3. Middleware &amp; services internals</h2>
+          <p>Ranks are <code>{ Viewer:1, Member:2, Admin:3 }</code> (workspace) and
+            <code>{ Viewer:1, Member:2, Lead:3, Admin:3, Owner:4 }</code> (scheme resolver). Owner is a boolean bypass.</p>
+
+          <h3>3.1 Middleware</h3>
+          <ul class="sig-list">
+            <li>authGuard(req, res, next) → void
+              <span class="desc">Requires <code>Authorization: Bearer &lt;jwt&gt;</code>; <code>jwt.verify</code> → <code>req.user = { id: sub, email }</code>; else 401.</span></li>
+            <li>async loadUserRoles(req, res, next) → void
+              <span class="desc">Looks up <code>members</code> by lower(email); sets <code>req.user.memberId</code>, <code>workspaceRole</code> (default <code>'Viewer'</code>), <code>isOwner</code>.</span></li>
+            <li>requireRole(...allowedRoles) → (req, res, next) ⇒ void
+              <span class="desc">Owner bypasses; else passes if <code>rank(workspaceRole) &gt;= min(rank(allowedRoles))</code>, else 403.</span></li>
+            <li>async loadProjectRole(req, res, next) → void
+              <span class="desc">Reads projectId from <code>params.id | params.projectId | body.projectId</code>; sets <code>req.user.projectRole</code> from <code>project_members</code> (or null).</span></li>
+            <li>requireProjectRole(...allowedRoles) → (req, res, next) ⇒ void
+              <span class="desc">Workspace Owner/Admin bypass; else requires a <code>projectRole</code> meeting the minimum rank, else 403.</span></li>
+            <li>async resolveWorkspace(req, _res, next) → void
+              <span class="desc">Sets <code>req.workspaceId</code>. When the SPA sends an <code>X-Workspace-Id</code> header it is validated via <code>isWorkspaceMember</code> and rejected with 403 <em>"You are not a member of the requested workspace"</em> if the caller doesn't belong; with no header it resolves the caller's default (best-effort, never blocks).</span></li>
+            <li>async isWorkspaceMember(email, workspaceId) → boolean <span class="tag">JL-291</span>
+              <span class="desc">Membership predicate for the header check. Accepts membership from a <code>workspace_members</code> row <em>OR</em> a <code>members</code> row for that workspace (<code>members.workspace_id</code>) <em>OR</em> the workspace Owner (<code>members.is_owner</code>). Previously it consulted only <code>workspace_members</code>, which is written by signup but <strong>not</strong> by seed/invite/admin-provision — so real members (incl. the Owner and Admins) were absent from it and got locked out of their own tenant. A companion idempotent backfill in <code>db.js</code> (runs on boot) re-syncs <code>workspace_members</code> from the <code>members</code> directory so code reading it directly stays consistent.</span></li>
+            <li>pickWorkspaceId(headerVal, userDefault, fallbackDefault) → number | null
+              <span class="desc">Pure precedence resolver: <code>X-Workspace-Id</code> header &gt; user's default membership &gt; seeded default; skips non-positive-integer candidates.</span></li>
+            <li>async apiTokenAuth(req, res, next) → void
+              <span class="desc">Reads token from <code>X-API-Key</code> or Bearer; SHA-256 hash lookup in <code>api_tokens</code>; sets <code>req.user = { email, memberId, scopes[], tokenId, viaApiToken:true }</code>; stamps <code>last_used_at</code>; 401 on missing/invalid/revoked.</span></li>
+            <li>requireScope(scope) → (req, res, next) ⇒ void
+              <span class="desc">Passes if the token's scope list includes <code>scope</code> or <code>*</code>; else 403.</span></li>
+            <li>hashToken(plaintext) → hex · generateToken() → { plaintext, hash, prefix } · extractToken(req) → string | null
+              <span class="desc">API-token helpers; only the SHA-256 hash is persisted, plaintext (<code>ecm_…</code>) shown once at creation.</span></li>
+            <li>asyncHandler(fn) → wrapped handler · errorHandler(err, req, res, next) → 500
+              <span class="desc">Terminal handler logs server-side and returns a generic <code>{ error:'Internal server error' }</code> — no leakage.</span></li>
+          </ul>
+
+          <h4>Project-access resolver <span class="tag">JL-224/225/226 projectAccess</span></h4>
+          <ul class="sig-list">
+            <li>async resolveProjectAccess(user, projectId) → { admin, projectExists, hasAccess, projectRole, effectiveRank }
+              <span class="desc">Owner/workspace-Admin ⇒ admin bypass; otherwise access requires a <code>project_members</code> row or being the project lead. <code>effectiveRank = max(workspaceRank, projectRank)</code>, mirroring <code>usePermissions</code>.</span></li>
+            <li>async canAccessProject(user, projectId) → boolean · requireProjectRead(resolveId) → middleware
+              <span class="desc">Read gate: Owner/Admin bypass; a non-existent/project-less target passes through (handler returns its own 404); everyone else needs access.</span></li>
+            <li>requireProjectWrite(resolveId) → middleware
+              <span class="desc">Write gate: needs project access AND effective rank ≥ Member; falls back to the legacy workspace Member+ gate when no project is resolvable (project-less create). <span class="tag">JL-286</span> retrofitted (with issue→project <code>resolveId</code> callbacks) onto the previously workspace-only routes — issue labels, project labels, custom-field values, comment reactions, and CSV import — while <code>requireProjectRead</code> now also guards <code>/export</code> and the ungated sub-resource GETs (worklogs, attachments incl. download/thumbnail, issue links, comments), closing cross-project read leaks and letting a workspace-Viewer project-Member write.</span></li>
+            <li>async loadAccessibleProjectIds(user, workspaceId=null) → number[]
+              <span class="desc">Shared tenant filter (<code>projectAccess.js</code>) used by analytics endpoints (report builder, portfolio, BI export) so they apply the same accessibility rule as the project listing.</span></li>
+          </ul>
+
+          <h4>Security &amp; observability belt <span class="tag">JL-90/91/93/98/102/133</span></h4>
+          <ul class="sig-list">
+            <li>securityHeaders(req, res, next) · buildContentSecurityPolicy() · buildSecurityHeaders()
+              <span class="desc">JL-91: CSP + hardening headers on every response (mounted before routes).</span></li>
+            <li>corsAllowList({ allowedOrigins, credentials }) → middleware
+              <span class="desc">JL-93: dependency-free CORS; empty allow-list ⇒ permissive (dev default), else reflect only known origins.</span></li>
+            <li>ipAllowlist({ allowlist }) → middleware · ipAllowed() · parseCidrList() · normalizeIp()
+              <span class="desc">JL-133: IP/CIDR gate; no-op when <code>IP_ALLOWLIST</code> empty, else 403 outside the ranges.</span></li>
+            <li>rateLimit({ windowMs, max }) → middleware · loginLockout / createLoginLockout({...})
+              <span class="desc">JL-93: in-memory IP-keyed limiter (general + tighter auth-scoped); login lockout locks an identity after N failures within the window.</span></li>
+            <li>requestLogger(req, res, next) → void
+              <span class="desc">JL-98: assigns a correlation id and emits a structured access log line per request/response.</span></li>
+          </ul>
+
+          <h3>3.2 Services</h3>
+
+          <h4>totp.js <span class="tag">MFA (RFC 6238/4226, node:crypto only)</span></h4>
+          <ul class="sig-list">
+            <li>base32Encode(buffer) → string · base32Decode(input) → Buffer
+              <span class="desc">RFC 4648, unpadded; decode is case-insensitive and tolerates spaces/padding.</span></li>
+            <li>generateSecret(byteLength = 20) → base32 string
+              <span class="desc">160-bit random secret per RFC 4226.</span></li>
+            <li>getOtpAuthUrl(secret, email, issuer = 'ECM JIRA') → otpauth:// URL
+              <span class="desc">Scanned as a QR code by an authenticator app (SHA1, 6 digits, 30s period).</span></li>
+            <li>generateTOTP(secret, timeStepOrTime?) → 6-digit string
+              <span class="desc">Floors Unix seconds into 30s steps → HOTP; verified against the canonical RFC test vectors.</span></li>
+            <li>verifyTOTP(secret, token, { window = 1, time }) → boolean
+              <span class="desc">Accepts ±1 step (±30s) clock drift; constant-time compare per candidate; rejects non-6-digit input.</span></li>
+          </ul>
+
+          <h4>workflow.js <span class="tag">JL-79 configurable transitions</span></h4>
+          <ul class="sig-list">
+            <li>isTransitionAllowed(transitions, from, to) → boolean
+              <span class="desc">Empty config ⇒ allow all (backward compatible); a no-op (from===to) is always allowed.</span></li>
+            <li>findTransition(transitions, from, to) → transition | null
+              <span class="desc">Locates the configured row for the pair.</span></li>
+            <li>runValidators(transition, issue = {}, patch = {}) → string[]
+              <span class="desc">Runs <code>required_field</code> validators against the merged issue; returns human-readable errors (empty = valid).</span></li>
+            <li>async applyPostFunctions(transition, issueId, db) → string[]
+              <span class="desc">Applies <code>set_field</code> (whitelisted columns only) / <code>add_comment</code> directly to the DB — loop-safe, never re-invokes the engine.</span></li>
+            <li>async loadTransitions(projectId) → transition[]
+              <span class="desc">Loads <code>workflow_transitions</code> for a project (empty when none/no project).</span></li>
+          </ul>
+
+          <h4>events.js <span class="tag">JL-59 webhook event bus</span></h4>
+          <ul class="sig-list">
+            <li>async emitEvent(eventType, payload, projectId = null) → void
+              <span class="desc">Fire-and-forget wrapper over <code>fireWebhooks()</code>; swallows all errors so delivery can never break the request. <code>EVENT_TYPES</code> enumerates known dotted events.</span></li>
+          </ul>
+
+          <h4>jqlSearch.js <span class="tag">JL-75 JQL-lite search</span></h4>
+          <ul class="sig-list">
+            <li>parseJql(input) → { where, params, orderBy } · throws Error(status=400)
+              <span class="desc">Parses <code>field OP value</code> clauses (ops <code>= != ~</code>) joined by AND/OR + optional <code>ORDER BY</code>. Fields resolved through a <code>FIELD_MAP</code> whitelist; every value is bound (never interpolated).</span></li>
+            <li>buildIssueSearch({ status, q, jql }) → { where, params, orderBy }
+              <span class="desc">Combines legacy status, free-text <code>q</code> (ILIKE on key/title/description), and JQL with AND for <code>GET /api/issues</code>.</span></li>
+          </ul>
+
+          <h4>automation.js <span class="tag">Theme-1 WHEN–IF–THEN engine</span></h4>
+          <ul class="sig-list">
+            <li>async runStatusChangeAutomations(issue) → void
+              <span class="desc">Fires <code>status_changed</code> rules; match = <code>!condition_value || condition_value === issue.status</code>.</span></li>
+            <li>async runCommentAutomations(issue, commentText = '') → void
+              <span class="desc">Fires <code>comment_added</code> rules; match = empty condition (any) or case-insensitive substring of the comment.</span></li>
+            <li>executeAction(rule, issue) → message · logExecution(ruleId, issueId, status, message)
+              <span class="desc">Actions <code>assign / transition / comment / notify</code> write directly to the DB; every run logs success/failure to <code>automation_logs</code>.</span></li>
+          </ul>
+
+          <h4>schemes.js helpers <span class="tag">JL-80 permission resolver</span></h4>
+          <ul class="sig-list">
+            <li>roleHasPermission(grants, role, permissionKey) → boolean
+              <span class="desc">A grant stores the MINIMUM role that holds a capability; any role whose rank ≥ the lowest granted rank for that key qualifies.</span></li>
+            <li>resolveEffectivePermissions(grants) → { [role]: { [key]: boolean } }
+              <span class="desc">Expands grant rows into a role→capability map for every resolvable role.</span></li>
+          </ul>
+
+          <h4>webhooks.js helpers <span class="tag">JL-47/59 delivery</span></h4>
+          <ul class="sig-list">
+            <li>signPayload(payload, secret) → hex HMAC-SHA256 (empty when no secret)
+              <span class="desc">Sent as <code>X-Hub-Signature-256: sha256=&lt;hex&gt;</code>.</span></li>
+            <li>async fireWebhooks(event, data, projectId = null) → void
+              <span class="desc">Selects active project-scoped or global hooks, filters by each hook's <code>events</code>, picks a Slack/Teams/Discord/generic template, signs, and POSTs with retry.</span></li>
+            <li>logDelivery(webhookId, event, payload, status, body, success) → void
+              <span class="desc">Inserts into <code>webhook_logs</code> (response body truncated to 2000 chars).</span></li>
+          </ul>
+
+          <h4>realtime.js <span class="tag">JL-136 WebSocket collaboration hub</span></h4>
+          <ul class="sig-list">
+            <li>class RoomHub({ send }) — join(client, room) · leave(client, room) · leaveAll(client) · presence(room) · broadcast(room, message, exceptClient?)
+              <span class="desc">Pure, network-free core: manages room membership + presence, pushing through an injected <code>send</code> (a live socket in prod, a spy in tests). Presence de-dupes a user's multiple tabs by email.</span></li>
+            <li>createRealtimeServer(httpServer, { path = '/ws' }) → { wss, hub }
+              <span class="desc">Attaches a <code>ws</code> server to the live HTTP server; authenticates the handshake with the same JWT secret via a <code>?token=</code> query param (invalid ⇒ close <code>4401</code>); handles <code>join</code>/<code>leave</code> messages.</span></li>
+            <li>publish(room, message) → void · getHub() → RoomHub | null
+              <span class="desc">Module-level broadcast used by REST routes (<code>issue:&lt;id&gt;</code> rooms on issue update, status change, new comment). Safe no-op when realtime was never initialized (e.g. under test).</span></li>
+          </ul>
+
+          <h4>scheduler.js <span class="tag">JL-119 time-based automation</span></h4>
+          <ul class="sig-list">
+            <li>dueRules(rules, now) → rules[] · async runScheduledRules(now = new Date()) → void
+              <span class="desc">Selects schedule-triggered automation rules whose next-run has elapsed and executes them.</span></li>
+            <li>startScheduler({ intervalMs = 60000 }) → handle · stopScheduler() → void
+              <span class="desc">In-process interval loop started from <code>index.js</code> after listen; never armed under the test runner.</span></li>
+          </ul>
+
+          <h4>sso.js · storage.js · auditLog.js <span class="tag">JL-129/137/132</span></h4>
+          <ul class="sig-list">
+            <li>async upsertSsoUser({ email, provider, providerUserId }, { get, run }) → user
+              <span class="desc">SSO landing: upserts the user + <code>oauth_identities</code> row after a verified OIDC/SAML assertion (config-gated; 501 until an IdP is set).</span></li>
+            <li>getStorage(config) → backend · selectBackend(config) → 'disk' | 's3' · streamToBuffer(body)
+              <span class="desc">JL-137: attachment backend selector — local disk (<code>server/uploads</code>) by default, S3-compatible object storage when all <code>S3_*</code> vars are present.</span></li>
+            <li>computeEntryHash({ seq, actor, action, target, metadata, prevHash, createdAt }) → hex · verifyChain(entries, startPrevHash) → boolean
+              <span class="desc">JL-132: SHA-256 hash-chain over audit entries; each row's hash folds in the previous, so any tampering breaks verification.</span></li>
+            <li>async appendAudit({ actor, action, target?, metadata? }) · safeAppendAudit(entry) · getCheckpoint() · recordCheckpoint({...}) · entriesToPurge(entries, now, retentionDays)
+              <span class="desc">Append-only audit writes (best-effort <code>safeAppendAudit</code>), checkpointing, and retention-based purge preserving the chain anchor.</span></li>
+          </ul>
+
+          <h4>Supporting services <span class="tag">logger · mentions · estimation · passwordPolicy · migrations</span></h4>
+          <ul class="sig-list">
+            <li>logger — shouldLog(level, threshold) · formatLine(entry) · info/warn/error/debug
+              <span class="desc">JL-98: level-gated structured logger; quiet by default under test.</span></li>
+            <li>extractMentions(text) → email[] · computeEstimationTotal(issues, statistic) · isValidEstimationStatistic(stat)
+              <span class="desc">Mention parsing (comments) and configurable estimation rollups (points/count/original-estimate).</span></li>
+            <li>validatePassword(password, policy) · normalizePolicy(policy) · isPasswordExpired(changedAt, policy, now)
+              <span class="desc">JL-134: password-policy enforcement (length/complexity/expiry).</span></li>
+            <li>runMigration(version, name, fn) · hasMigration(version) · recordMigration(version, name) · listMigrations()
+              <span class="desc">Lightweight <code>schema_migrations</code> ledger for one-off data/schema migrations beyond the idempotent CREATE/ALTER path.</span></li>
+          </ul>
+        </section>
+
+        <!-- 4 -->
+        <section id="api" class="section">
+          <h2>4. API reference</h2>
+          <p>Required role is the <em>minimum</em> — higher roles inherit. <span class="role viewer">protect</span> means
+            authenticated only (any role); <span class="role member">Member</span> / <span class="role admin">Admin</span>
+            are workspace-role minimums; <span class="role token">token</span> is API-token auth. Project-scoped guards
+            additionally run <code>loadProjectRole</code> or the <code>requireProjectRead</code>/<code>requireProjectWrite</code>
+            resolver. <b>~384 endpoints across 71 modules</b> — the tables below are representative, not exhaustive.</p>
+
+          <h3>Auth &amp; identity <span class="tag">/api/auth</span></h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>POST</td><td><code>/api/auth/signup</code></td><td class="role viewer">public</td><td>Register user + seed member</td></tr>
+              <tr><td>POST</td><td><code>/api/auth/login</code></td><td class="role viewer">public</td><td>Verify password → MFA gate → JWT</td></tr>
+              <tr><td>POST</td><td><code>/api/auth/forgot-password</code></td><td class="role viewer">public</td><td>Issue reset token (15m), email best-effort</td></tr>
+              <tr><td>POST</td><td><code>/api/auth/reset-password</code></td><td class="role viewer">public</td><td>Consume token, set new password</td></tr>
+              <tr><td>GET</td><td><code>/api/auth/me</code></td><td class="role viewer">JWT</td><td>Current user + profile + project roles</td></tr>
+              <tr><td>POST</td><td><code>/api/auth/mfa/setup</code></td><td class="role viewer">JWT</td><td>Generate secret + otpauth URL</td></tr>
+              <tr><td>POST</td><td><code>/api/auth/mfa/enable</code></td><td class="role viewer">JWT</td><td>Verify code, flip mfa_enabled on</td></tr>
+              <tr><td>POST</td><td><code>/api/auth/mfa/disable</code></td><td class="role viewer">JWT</td><td>Clear secret + flag</td></tr>
+              <tr><td>GET</td><td><code>/api/auth/mfa/status</code></td><td class="role viewer">JWT</td><td>Is MFA enabled?</td></tr>
+              <tr><td>GET</td><td><code>/api/auth/oauth/:provider[/callback]</code></td><td class="role viewer">public</td><td>OAuth/SSO scaffold (501 unless configured)</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Issues <span class="tag">/api/issues</span> &amp; comments/watchers</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET</td><td><code>/api/issues</code></td><td class="role viewer">protect</td><td>List (<code>?status ?q ?jql</code> via jqlSearch)</td></tr>
+              <tr><td>GET</td><td><code>/api/issues/:id</code></td><td class="role viewer">protect</td><td>Get one issue</td></tr>
+              <tr><td>POST</td><td><code>/api/issues</code></td><td class="role member">Member</td><td>Create; generates key, auto-watch, events</td></tr>
+              <tr><td>PATCH</td><td><code>/api/issues/:id</code></td><td class="role member">Member</td><td>Partial update + history + events</td></tr>
+              <tr><td>PATCH</td><td><code>/api/issues/:id/status</code></td><td class="role member">Member</td><td>Workflow-validated transition + automation</td></tr>
+              <tr><td>GET</td><td><code>/api/issues/:id/history</code></td><td class="role viewer">protect</td><td>Per-issue audit log (newest first)</td></tr>
+              <tr><td>GET</td><td><code>/api/issues/:id/epic-children</code></td><td class="role viewer">protect</td><td>Stories/tasks under an epic</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/issues/:parentId/subtasks</code></td><td>protect / Member</td><td>List / create sub-tasks</td></tr>
+              <tr><td>DELETE</td><td><code>/api/issues/:id</code></td><td class="role member">Member</td><td>Delete (FK cascade)</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/issues/:issueId/comments</code></td><td>protect / Member</td><td>List / add (mentions, watchers, automation)</td></tr>
+              <tr><td>GET/POST/DELETE</td><td><code>/api/issues/:issueId/watchers</code></td><td class="role viewer">protect</td><td>Watch / unwatch / list</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Sprints <span class="tag">/api/sprints</span> · Projects <span class="tag">/api/projects</span></h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST</td><td><code>/api/sprints</code></td><td>protect / Admin</td><td>List / create sprint</td></tr>
+              <tr><td>PATCH</td><td><code>/api/sprints/:id[/start|/complete]</code></td><td class="role admin">Admin</td><td>Rename / start / complete (move open→Backlog)</td></tr>
+              <tr><td>DELETE</td><td><code>/api/sprints/:id</code></td><td class="role admin">Admin</td><td>Delete; reassign issues to Backlog</td></tr>
+              <tr><td>GET</td><td><code>/api/projects[/:id]</code></td><td class="role viewer">protect</td><td>List / get project</td></tr>
+              <tr><td>POST</td><td><code>/api/projects</code></td><td class="role member">Member</td><td>Create; creator becomes project Admin</td></tr>
+              <tr><td>PUT/DELETE</td><td><code>/api/projects/:id</code></td><td class="role admin">Proj Admin</td><td>Update / delete (loadProjectRole)</td></tr>
+              <tr><td>GET</td><td><code>/api/projects/:id/members</code></td><td class="role viewer">protect</td><td>List project members</td></tr>
+              <tr><td>POST/DELETE</td><td><code>/api/projects/:id/members[/:memberId]</code></td><td class="role admin">Proj Admin</td><td>Add / remove member</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Members · Invitations · Profile · Workspaces</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST</td><td><code>/api/members</code></td><td>protect / Admin</td><td>List / invite member</td></tr>
+              <tr><td>POST</td><td><code>/api/members/:id/resend</code></td><td class="role admin">Admin</td><td>Resend invite</td></tr>
+              <tr><td>POST/GET/DELETE</td><td><code>/api/invitations[/:id]</code></td><td class="role admin">Admin</td><td>Create / list / revoke invitation</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/invitations/:token[/accept]</code></td><td class="role viewer">public*</td><td>Inspect / accept invite (creates member)</td></tr>
+              <tr><td>GET/PUT</td><td><code>/api/profile</code></td><td class="role viewer">protect</td><td>Read / update own profile</td></tr>
+              <tr><td>GET</td><td><code>/api/workspaces[/:id|/current]</code></td><td class="role viewer">protect</td><td>List / get / current workspace</td></tr>
+              <tr><td>POST</td><td><code>/api/workspaces[/:id/members]</code></td><td class="role viewer">protect</td><td>Create workspace / add member</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Notifications <span class="tag">/api/notifications</span> · Activity · Filters</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET</td><td><code>/api/notifications</code></td><td class="role viewer">protect</td><td>List (<code>?limit ?offset ?unread</code>) + unreadCount</td></tr>
+              <tr><td>PATCH</td><td><code>/api/notifications/:id/read · /read-all</code></td><td class="role viewer">protect</td><td>Mark one / all read</td></tr>
+              <tr><td>DELETE</td><td><code>/api/notifications/:id</code></td><td class="role viewer">protect</td><td>Delete one</td></tr>
+              <tr><td>GET/PUT</td><td><code>/api/notifications/preferences</code></td><td class="role viewer">protect</td><td>Read / update prefs</td></tr>
+              <tr><td>GET</td><td><code>/api/notifications/stream</code></td><td class="role viewer">protect</td><td>SSE unread-count every 5s</td></tr>
+              <tr><td>GET</td><td><code>/api/activity</code></td><td class="role viewer">protect</td><td>Filterable feed + cursor pagination</td></tr>
+              <tr><td>GET/POST/PUT/DELETE</td><td><code>/api/filters[/:id]</code></td><td class="role viewer">protect</td><td>Saved-filter CRUD</td></tr>
+              <tr><td>POST</td><td><code>/api/filters/ai-search · /jql · /search</code></td><td class="role viewer">protect</td><td>AI / JQL / structured issue search</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Approvals · Shared dashboards · Wiki</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST/DELETE</td><td><code>/api/approvals/rules[/:id]</code></td><td>protect / Admin</td><td>Approval-rule CRUD (write = Admin)</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/approvals/issue/:issueId</code></td><td class="role viewer">protect</td><td>List / record approve-reject decision</td></tr>
+              <tr><td>GET</td><td><code>/api/approvals/check/:issueId</code></td><td class="role viewer">protect</td><td>Is a transition approval-gated?</td></tr>
+              <tr><td>GET</td><td><code>/api/shared-dashboards[/:id]</code></td><td class="role viewer">protect</td><td>List / read (owner-or-public visibility on <code>/:id</code>)</td></tr>
+              <tr><td>POST/PATCH/DELETE</td><td><code>/api/shared-dashboards[/:id]</code></td><td class="role member">Member</td><td>Create (JL-287 Member-gated) / update / delete (owner check on PATCH/DELETE)</td></tr>
+              <tr><td>POST</td><td><code>/api/shared-dashboards/:id/clone</code></td><td class="role member">Member</td><td>Clone — JL-287: Member-gated + owner-or-public visibility check (private dashboards can't be cloned by non-owners)</td></tr>
+              <tr><td>GET</td><td><code>/api/wiki[/search|/:id|/:id/versions]</code></td><td class="role viewer">protect</td><td>List / ILIKE search / page / versions</td></tr>
+              <tr><td>POST/PATCH/DELETE</td><td><code>/api/wiki[/:id]</code></td><td class="role member">Member</td><td>Create / update (new version) / delete</td></tr>
+              <tr><td>POST/DELETE</td><td><code>/api/wiki/:id/link-issue[/:issueId]</code></td><td class="role member">Member</td><td>Link / unlink issue</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Webhooks <span class="tag">/api/webhooks</span> · Automation · Workflow transitions</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST/PATCH/DELETE</td><td><code>/api/webhooks[/:id]</code></td><td class="role admin">Admin</td><td>CRUD (secrets never returned)</td></tr>
+              <tr><td>POST</td><td><code>/api/webhooks/:id/test</code></td><td class="role admin">Admin</td><td>Send signed test payload</td></tr>
+              <tr><td>GET</td><td><code>/api/webhooks/:id/logs</code></td><td class="role admin">Admin</td><td>Delivery logs</td></tr>
+              <tr><td>POST</td><td><code>/api/webhooks/logs/:logId/replay</code></td><td class="role admin">Admin</td><td>Re-send a past delivery from its log</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/projects/:projectId/automation-rules</code></td><td>protect / Admin</td><td>List / create rule</td></tr>
+              <tr><td>PATCH/DELETE</td><td><code>/api/automation-rules/:id</code></td><td class="role admin">Admin</td><td>Toggle / edit / delete rule</td></tr>
+              <tr><td>GET</td><td><code>/api/projects/:projectId/automation-logs</code></td><td class="role viewer">protect</td><td>Execution logs</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/projects/:projectId/workflow-transitions</code></td><td>protect / Admin</td><td>List / create transition</td></tr>
+              <tr><td>PATCH/DELETE</td><td><code>/api/workflow-transitions/:id</code></td><td class="role admin">Admin</td><td>Edit / delete transition</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Theme-1 issue extensions <span class="tag">/api</span></h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST/DELETE</td><td><code>/api/projects/:id/labels</code>, <code>/issues/:id/labels</code></td><td class="role viewer">protect</td><td>Label catalog + issue label assignment</td></tr>
+              <tr><td>GET/POST/DELETE</td><td><code>/api/issues/:id/attachments</code>, <code>/attachments/:id[/download]</code></td><td>protect / Member</td><td>Base64 upload, stream download, delete</td></tr>
+              <tr><td>GET/POST/DELETE</td><td><code>/api/issues/:id/links</code>, <code>/links/:id</code></td><td>protect / Member</td><td>Bidirectional issue linking</td></tr>
+              <tr><td>GET/POST/DELETE/PUT</td><td><code>/api/issues/:id/worklogs</code>, <code>/worklogs/:id</code>, <code>/issues/:id/estimate</code></td><td>protect / Member</td><td>Time tracking + estimate</td></tr>
+              <tr><td>GET/POST/DELETE/PUT</td><td><code>/api/projects/:id/custom-fields</code>, <code>/issues/:id/custom-fields[/:fieldId]</code></td><td>protect / Admin / Member</td><td>Custom-field defs (Admin) + values (Member)</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/projects/:id/export · /import</code></td><td>protect / Member</td><td>CSV/JSON export + import (dry-run default)</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Reports <span class="tag">/api/reports</span> · Dashboard · Roadmap · Workflows</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET</td><td><code>/api/reports</code></td><td class="role viewer">protect</td><td>Velocity / summary metrics</td></tr>
+              <tr><td>GET</td><td><code>/api/reports/burndown · /burnup · /cfd</code></td><td class="role viewer">protect</td><td>Per-day series from <code>sprint_scope</code> + history</td></tr>
+              <tr><td>GET</td><td><code>/api/reports/cycle-time · /created-resolved · /sprint/:id</code></td><td class="role viewer">protect</td><td>Flow &amp; throughput analytics</td></tr>
+              <tr><td>GET/PUT</td><td><code>/api/reports/capacity</code></td><td>protect / Member</td><td>Read / set per-assignee sprint capacity</td></tr>
+              <tr><td>GET</td><td><code>/api/dashboard · /api/roadmap · /api/workflows</code></td><td class="role viewer">protect</td><td>Home widgets / roadmap epics / static workflows</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Config &amp; delivery: issueConfig · boardConfig · releases · goals · sla · schemes</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Role</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST/PUT/DELETE</td><td><code>/api/projects/:id/priorities · /statuses</code>, <code>/priorities/:id</code>, <code>/statuses/:id</code></td><td>protect / Admin</td><td>Per-project priorities &amp; statuses</td></tr>
+              <tr><td>GET/PUT</td><td><code>/api/projects/:id/board-config</code></td><td>protect / Admin</td><td>Swimlanes / WIP limits / quick filters</td></tr>
+              <tr><td>GET/POST/PATCH/DELETE</td><td><code>/api/projects/:id/releases</code>, <code>/releases/:id[/issues|/progress|/notes]</code></td><td>protect / Member / Admin</td><td>Release management + notes + progress</td></tr>
+              <tr><td>PUT</td><td><code>/api/issues/:id/release</code></td><td class="role member">Member</td><td>Assign issue to release</td></tr>
+              <tr><td>GET/POST/PATCH/DELETE</td><td><code>/api/projects/:id/goals</code>, <code>/goals/:id</code>, <code>/goals/:id/key-results</code>, <code>/key-results/:id</code></td><td>protect / Member / Admin</td><td>OKR objectives &amp; key results</td></tr>
+              <tr><td>GET/POST/PUT/DELETE</td><td><code>/api/sla-policies[/:id]</code>, <code>/api/reports/sla</code></td><td>protect / Admin</td><td>SLA targets + breach report</td></tr>
+              <tr><td>GET/POST/PATCH/DELETE</td><td><code>/api/schemes/permission · /notification</code> (+ grants/rules)</td><td>protect / Admin</td><td>Permission &amp; notification schemes</td></tr>
+              <tr><td>PUT/GET</td><td><code>/api/projects/:id/permission-scheme · /notification-scheme · /effective-permissions</code></td><td>protect / Admin</td><td>Assign schemes + resolve effective map</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Integrations &amp; public API: gitIntegration · cicd · apiTokens · publicApi · docs</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST/DELETE</td><td><code>/api/issues/:id/git-links</code>, <code>/git-links/:id</code>, <code>/git/ingest</code></td><td>protect / Member</td><td>Branch/commit/PR links + ingest</td></tr>
+              <tr><td>POST/GET</td><td><code>/api/ci/status</code>, <code>/api/issues/:id/ci-builds</code></td><td>Member / protect</td><td>Record CI build + list per issue</td></tr>
+              <tr><td>GET/POST/DELETE</td><td><code>/api/api-tokens[/:id]</code></td><td class="role viewer">protect</td><td>Manage personal API tokens (hash-only)</td></tr>
+              <tr><td>GET</td><td><code>/api/public/me · /projects · /issues[/:id]</code></td><td class="role token">token</td><td>Public REST API (scope <code>read</code>)</td></tr>
+              <tr><td>GET</td><td><code>/api/openapi.json · /api/docs</code></td><td class="role viewer">public</td><td>OpenAPI 3.0 spec + HTML viewer</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Security, sessions &amp; provisioning: sessions · securityPolicy · securityLevels · scim · auditLog</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/DELETE</td><td><code>/api/sessions[/:id]</code></td><td class="role viewer">protect</td><td>List / revoke own device sessions (JL-133)</td></tr>
+              <tr><td>GET/PUT</td><td><code>/api/security-policy</code></td><td class="role admin">Admin</td><td>Workspace password/MFA/session policy (JL-134)</td></tr>
+              <tr><td>GET/POST/PUT/DELETE</td><td><code>/api/projects/:id/security-levels[/:id]</code></td><td>protect / Admin</td><td>Issue-level security schemes (JL-131)</td></tr>
+              <tr><td>*</td><td><code>/scim/v2/Users · /Groups</code></td><td class="role token">SCIM token</td><td>IdP provisioning (501 until configured, JL-130)</td></tr>
+              <tr><td>GET</td><td><code>/api/auth/sso/oidc · /saml[/callback]</code></td><td class="role viewer">public</td><td>Live OIDC/SAML SSO (501 until configured, JL-129)</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/audit-log[/verify · /retention]</code></td><td class="role admin">Admin</td><td>Hash-chained audit log + verify + purge (JL-132). JL-290: the Admin gate is <code>router.use('/audit-log', requireRole('Admin'))</code> — path-scoped so it no longer shadows later <code>/api</code> routers</td></tr>
+            </tbody>
+          </table></div>
+          <div class="note">
+            <b>Router-scoping fix <span class="tag">JL-290</span></b>
+            The audit-log router is mounted broadly at <code>/api</code> and originally applied a <em>path-less</em>
+            <code>router.use(requireRole('Admin'))</code>. Because a path-less <code>router.use</code> runs for every request
+            entering the mount, it shadowed the later-mounted <code>/api</code> routers (labels, worklogs, attachments,
+            issue-links, custom-fields, KB) and Admin-gated them — so non-admin Members were 403'd from those features
+            (even reads). Scoping the gate to <code>'/audit-log'</code> confines it to the audit endpoints; a regression
+            test mounts the router ahead of a decoy route to prove the shadowing is gone.
+          </div>
+
+          <h3>ITSM &amp; service management: portal · queues · incidents · inboundEmail · assets · kb</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST/PATCH</td><td><code>/api/projects/:id/portal · /portal-requests[/:id]</code></td><td>protect / Member</td><td>Customer request portal + request types (JL-140)</td></tr>
+              <tr><td>GET/POST/PUT/DELETE</td><td><code>/api/projects/:id/queues[/:id]</code></td><td>protect / Admin</td><td>Agent queues</td></tr>
+              <tr><td>GET/POST/PATCH</td><td><code>/api/incidents[/:id] · /:id/timeline · /oncall</code></td><td>protect / Member</td><td>Incidents, timeline, on-call schedules/shifts</td></tr>
+              <tr><td>POST</td><td><code>/api/inbound-email</code></td><td class="role token">shared token</td><td>Provider webhook → create issue (JL-148)</td></tr>
+              <tr><td>GET/PUT</td><td><code>/api/inbound-email/settings</code></td><td class="role admin">Admin</td><td>Mailbox → project mapping</td></tr>
+              <tr><td>GET/POST/PUT/DELETE</td><td><code>/api/assets · /asset-types · /issues/:id/assets</code></td><td>protect / Admin</td><td>Asset / CMDB management (JL-142)</td></tr>
+              <tr><td>GET/POST/PATCH/DELETE</td><td><code>/api/kb/articles · /categories[/:id]</code></td><td>protect / Member</td><td>Knowledge base (JL-144)</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Analytics &amp; extensibility: reportBuilder · portfolio · biExport · timeInStatus · marketplace · plugins</h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>GET/POST/PUT/DELETE</td><td><code>/api/report-builder · /saved-reports[/:id]</code></td><td class="role viewer">protect</td><td>Custom report builder + saved reports (JL-155)</td></tr>
+              <tr><td>GET</td><td><code>/api/portfolio · /api/reports/time-in-status</code></td><td class="role viewer">protect</td><td>Portfolio rollups + time-in-status (tenant-filtered)</td></tr>
+              <tr><td>GET</td><td><code>/api/bi-export/:entity?format=csv|json</code></td><td class="role member">Member</td><td>BI / data-warehouse export (JL-156)</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/dashboards/gadgets · /api/cross-project-boards</code></td><td class="role viewer">protect</td><td>Dashboard gadgets + cross-project boards</td></tr>
+              <tr><td>GET/POST</td><td><code>/api/marketplace/apps · /api/plugins[/:id]</code></td><td>protect / Admin</td><td>App marketplace + plugin install/registry</td></tr>
+              <tr><td>GET/POST/PATCH</td><td><code>/api/issues/:id/votes · /components · /dependencies</code></td><td>protect / Member</td><td>Voting, components, roadmap dependencies</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Real-time hub <span class="tag">WebSocket /ws</span></h3>
+          <div class="table-wrap"><table class="wide tight">
+            <thead><tr><th>Channel</th><th>Endpoint</th><th>Auth</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>WS connect</td><td><code>ws(s)://…/ws?token=&lt;JWT&gt;</code></td><td class="role viewer">JWT (query)</td><td>Open a session; invalid token ⇒ close <code>4401</code></td></tr>
+              <tr><td>WS message</td><td><code>{ type:'join'|'leave', room }</code></td><td class="role viewer">JWT</td><td>Join/leave a room (e.g. <code>issue:42</code>); presence broadcast</td></tr>
+              <tr><td>WS push</td><td><code>{ type:'presence'|'update'|'connected' }</code></td><td>—</td><td>Server→client presence + live entity updates via <code>publish()</code></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <!-- 5 -->
+        <section id="modules" class="section">
+          <h2>5. Key module designs</h2>
+
+          <h3>5.1 Login + MFA gate</h3>
+          <p>Password is verified with PBKDF2 + <code>timingSafeEqual</code>. If <code>mfa_enabled</code>, a valid TOTP
+            code must accompany the password <em>before</em> any JWT is minted; the API signals the SPA with
+            <code>mfaRequired:true</code> so it can reveal the code field. "Keep me signed in" ⇒ 30-day token, else 1-day.</p>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as Client
+    participant A as POST /api/auth/login
+    participant DB as PostgreSQL
+    participant T as verifyTOTP
+
+    U->>A: email + password (+ mfaCode?)
+    A->>DB: SELECT user (hash, mfa_enabled, mfa_secret)
+    A->>A: verifyPassword (pbkdf2 + timingSafeEqual)
+    alt bad credentials
+        A-->>U: 401 Invalid email or password
+    else mfa_enabled and no/invalid code
+        A->>T: verifyTOTP(secret, code, {window:1})
+        A-->>U: 401 { mfaRequired: true }
+    else ok
+        A->>A: issueToken(user, remember ? 30d : 1d)
+        A-->>U: 200 { user, token, remember }
+    end
+          </pre>
+          <p class="diagram-caption">MFA is enforced at the credential boundary — no token exists until the second factor passes.</p>
+
+          <h3>5.2 Issue status PATCH → workflow → automation → history → events</h3>
+          <p>A status change is validated against the project's configurable workflow (backward compatible: no
+            transitions ⇒ allow all), runs transition validators, enforces the sub-task close-guard, persists, records
+            history, applies post-functions, fires automation, then re-reads the issue (automation may have mutated it)
+            and emits a webhook event.</p>
+          <ul class="sig-list">
+            <li>PATCH /api/issues/:id/status  →  requireRole('Member') + asyncHandler
+              <span class="desc">Order: validate status ∈ validStatuses → <code>isTransitionAllowed</code> (409) → <code>runValidators</code> (400) → open-sub-task guard for <code>Done</code> (409) → resolve sprint → UPDATE.</span></li>
+          </ul>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as Client
+    participant H as PATCH /issues/:id/status
+    participant W as workflow.js
+    participant DB as PostgreSQL
+    participant E as automation.js
+    participant EV as emitEvent
+
+    U->>H: { status, sprintId? }
+    H->>W: loadTransitions(project_id)
+    W-->>H: transitions[]
+    H->>H: isTransitionAllowed? (else 409)
+    H->>H: runValidators (else 400)
+    H->>DB: open sub-tasks? (Done ⇒ 409)
+    H->>DB: UPDATE issues; recordHistory(status)
+    H->>W: applyPostFunctions (direct DB write)
+    H->>DB: INSERT activity
+    H->>E: runStatusChangeAutomations(row)  [non-fatal]
+    E->>DB: apply assign/transition/comment/notify + log
+    H->>DB: re-read final issue
+    H->>EV: emitEvent('issue.status_changed', …)  [fire-and-forget]
+    H-->>U: 200 mapIssue(finalRow)
+          </pre>
+          <p class="diagram-caption">Both the workflow post-functions and automation write directly to the DB — never re-entering the engine — so transitions can't loop.</p>
+
+          <h3>5.3 API-token auth on /api/public</h3>
+          <p>The public REST surface is authenticated by user-generated API tokens rather than JWT sessions. Tokens are
+            stored only as SHA-256 hashes; the plaintext (<code>ecm_…</code>) is shown once at creation.</p>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant C as API client
+    participant M as apiTokenAuth
+    participant DB as api_tokens
+    participant S as requireScope('read')
+    participant H as Handler
+
+    C->>M: GET /api/public/issues (X-API-Key or Bearer)
+    M->>M: extractToken → hashToken (SHA-256)
+    M->>DB: SELECT by token_hash
+    alt missing / revoked
+        M-->>C: 401 Invalid or revoked API token
+    else valid
+        M->>DB: UPDATE last_used_at (best-effort)
+        M->>M: req.user = { email, scopes[], viaApiToken }
+        M->>S: next()
+        S->>S: scopes include 'read' or '*'? (else 403)
+        S->>H: next()
+        H-->>C: 200 data
+    end
+          </pre>
+          <p class="diagram-caption">This router mounts before the JWT <code>protect</code> chain; scope checks gate each endpoint independently.</p>
+
+          <h3>5.4 Invitation create + accept</h3>
+          <p>An Admin creates a tokenised invitation (with expiry); the invitee accepts it (public, token-authenticated),
+            which creates or reactivates the member row with the invited role and marks the invite accepted.</p>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant Adm as Admin
+    participant IR as /api/invitations
+    participant DB as invitations / members
+    participant Inv as Invitee
+
+    Adm->>IR: POST { email, role }  (requireRole Admin)
+    IR->>DB: INSERT invitation (token, expires_at, pending)
+    IR-->>Adm: 201 { token, link }
+    Inv->>IR: GET /:token  (public — inspect validity)
+    IR-->>Inv: { email, role, valid, expired }
+    Inv->>IR: POST /:token/accept { name }
+    IR->>DB: check status/expiry (else 400)
+    alt member exists
+        IR->>DB: UPDATE role, status='Active'
+    else new
+        IR->>DB: INSERT member (role, Active)
+    end
+    IR->>DB: UPDATE invitation status='accepted'
+    IR-->>Inv: 200 { ok, member }
+          </pre>
+          <p class="diagram-caption">Accept is idempotent-guarded: revoked/accepted/expired tokens 400; the member row is upserted by lower(email).</p>
+
+          <h3>5.5 Burndown report from sprint_scope + issue_history</h3>
+          <p><code>loadSprintSeries()</code> resolves the sprint window and builds per-issue rows carrying scope
+            add/remove timestamps and a completion instant (from <code>issue_history</code>). Burndown then walks each UTC
+            day, subtracting points completed by that day's end from the committed total, alongside an ideal straight line.</p>
+          <ul class="sig-list">
+            <li>GET /api/reports/burndown?sprintId=&amp;unit=points|count → { sprintId, unit, committedPoints, days:[{ date, ideal, remaining }] }
+              <span class="desc">Committed = rows in scope at sprint start; remaining = committed − completed-by-cutoff; ideal = linear burn across the day range.</span></li>
+          </ul>
+          <pre class="mermaid">
+flowchart TB
+    q["GET /reports/burndown"] --> load["loadSprintSeries(req)"]
+    load --> win{"start & end resolved?"}
+    win -->|no| empty["return { committedPoints:0, days:[] }"]
+    win -->|yes| commit["committedRows = inScopeAt(start)<br/>committedPoints = Σ points"]
+    commit --> days["buildDayRange(start,end)"]
+    days --> walk["for each day:<br/>completed = Σ points where doneAt ≤ endOfDay<br/>remaining = committed − completed<br/>ideal = committed·(1 − i/last)"]
+    walk --> out["return { committedPoints, days[] }"]
+          </pre>
+          <p class="diagram-caption">Scope changes mid-sprint are honoured via <code>sprint_scope.added_at/removed_at</code>; completion comes from the audit trail, not the current status.</p>
+
+          <h3>5.6 Webhook signing + retry + replay</h3>
+          <p>Outbound events call <code>fireWebhooks(event, data, projectId)</code>: select active matching hooks, pick a
+            template by hook name, sign the body (HMAC-SHA256), and POST with exponential backoff. Any past delivery can
+            be re-sent from its log row via the replay endpoint.</p>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant R as Route (emitEvent)
+    participant F as fireWebhooks
+    participant W as Webhook endpoint
+    participant L as webhook_logs
+    participant Adm as Admin (replay)
+
+    R->>F: fireWebhooks(event, data, projectId)
+    F->>F: select active hooks, filter by events[]
+    F->>F: build template + signPayload → X-Hub-Signature-256
+    loop attempt 0..2 (MAX_RETRIES=3)
+        F->>W: POST (10s AbortController)
+        alt 2xx
+            W-->>F: ok → logDelivery(success), stop
+        else fail/timeout
+            Note over F: wait 1000·2^attempt ms, retry
+            F->>L: logDelivery(final failure, status 0)
+        end
+    end
+    Adm->>F: POST /webhooks/logs/:logId/replay
+    F->>L: read past payload → re-sign → POST → logDelivery
+          </pre>
+          <p class="diagram-caption">Backoff is 2s then 4s with a 10s per-attempt timeout; the whole dispatch is wrapped so it never breaks the triggering request. Replay reuses the stored payload and current secret.</p>
+
+          <h3>5.7 Automation engine (loop-safe)</h3>
+          <pre class="mermaid">
+flowchart TB
+    t["Trigger fired<br/>status_changed / comment_added"] --> pj{"issue.project_id set?"}
+    pj -->|no| stop([return])
+    pj -->|yes| load["Load enabled rules<br/>for project + trigger"]
+    load --> loop{"For each rule"}
+    loop --> cond{"condition matches?"}
+    cond -->|no| loop
+    cond -->|yes| act["executeAction<br/>assign / transition / comment / notify"]
+    act --> db[("Direct DB write<br/>(no re-invoke)")]
+    db --> log["INSERT automation_logs (success/failure)"]
+    log --> loop
+    loop -->|done| stop
+          </pre>
+          <p class="diagram-caption">The engine is entered only from route handlers; direct DB writes prevent trigger loops.</p>
+
+          <h3>5.8 Real-time hub (RoomHub over <code>/ws</code>)</h3>
+          <p>The hub is split into a pure, unit-testable <code>RoomHub</code> (room membership + presence, delivering
+            through an injected <code>send</code>) and a thin <code>ws</code> adapter. On listen, <code>index.js</code>
+            calls <code>createRealtimeServer(server)</code>; each socket authenticates with the same JWT logic as
+            <code>authGuard</code> (from <code>?token=</code>). REST routes call <code>publish(room, message)</code> to
+            fan a change out to every client in a room — a safe no-op when realtime was never initialized.</p>
+          <ul class="sig-list">
+            <li>createRealtimeServer(httpServer, { path = '/ws' }) → { wss, hub } · publish(room, message) → void
+              <span class="desc">Handshake: verify JWT (else close <code>4401</code>); messages <code>join</code>/<code>leave</code> mutate rooms; disconnect ⇒ <code>leaveAll</code>. Presence de-dupes multi-tab users by email.</span></li>
+          </ul>
+          <pre class="mermaid">
+flowchart TB
+    conn["WS connect /ws?token=JWT"] --> verify{"jwt.verify ok?"}
+    verify -->|no| close["close 4401 Unauthorized"]
+    verify -->|yes| ready["send { connected }<br/>ws.user, ws.rooms"]
+    ready --> msg{"client message"}
+    msg -->|"join room"| jn["hub.join → broadcast presence"]
+    msg -->|"leave room"| lv["hub.leave → broadcast presence"]
+    rest["REST route mutates entity"] --> pub["publish('issue:id', update)"]
+    pub --> bc["hub.broadcast to room members"]
+    jn --> bc
+    lv --> bc
+          </pre>
+          <p class="diagram-caption">Because rooms are in-memory, the API runs as a single instance (PM2 fork / one systemd unit) unless a shared broker is added — see the deployment view.</p>
+        </section>
+
+        <!-- 6 -->
+        <section id="frontend" class="section">
+          <h2>6. Frontend architecture</h2>
+          <p>State is managed with nested React context providers. A thin <code>api()</code> fetch wrapper injects the
+            JWT and the active workspace header, surfaces structured errors, and dispatches a window event on 403.
+            Analytics pages render with three dependency-free SVG chart components.</p>
+
+          <h3>6.1 API client contract <span class="tag">src/api/client.js</span></h3>
+          <ul class="sig-list">
+            <li>api(path, options = {}) → Promise&lt;json&gt;
+              <span class="desc">Spreads <code>authHeaders()</code> into fetch; unwraps JSON on OK; on non-OK throws <code>Error</code> with <code>error.status</code> and <code>error.data</code> (preserves fields like <code>mfaRequired</code>); on 403 dispatches a <code>permission-denied</code> CustomEvent.</span></li>
+            <li>authHeaders() → { 'Content-Type', Authorization?, 'X-Workspace-Id'? }
+              <span class="desc">Bearer from <code>jira_auth_token</code> (local or session storage); <code>X-Workspace-Id</code> from <code>jira_active_workspace_id</code>.</span></li>
+            <li>setToken(token, remember) → void · getToken() / getStorage() (internal)
+              <span class="desc"><code>remember</code> ⇒ localStorage (persists <code>jira_auth_remember=1</code>), else sessionStorage; logout clears both.</span></li>
+          </ul>
+          <div class="note">Binary/large transfers (CSV/JSON export, attachment download) bypass <code>api()</code> and use a raw
+            <code>fetch</code> with the Bearer header, because <code>api()</code> always parses JSON.</div>
+
+          <h3>6.2 Context providers &amp; permissions</h3>
+          <pre class="mermaid">
+flowchart TB
+    subgraph providers["Nested context providers (App.jsx)"]
+      auth["AuthProvider<br/>authUser · login/logout"]
+      theme["ThemeProvider<br/>light/dark"]
+      issue["IssueProvider<br/>issues[] · CRUD/move"]
+      sprint["SprintProvider<br/>sprints[]"]
+      appdata["AppDataProvider<br/>dashboard · roadmap · activity"]
+      member["MemberProvider<br/>profile · currentMember"]
+      notif["NotificationProvider<br/>notifications[] · unreadCount"]
+      auth --> theme --> issue --> sprint --> appdata --> member --> notif
+    end
+    notif --> pages["Pages / components"]
+    pages -->|read/write| client["api() client"]
+    client -->|Bearer JWT + X-Workspace-Id| apiEP["Express /api/*"]
+    apiEP -.->|403| ev["permission-denied → MUI Snackbar"]
+          </pre>
+          <ul class="sig-list">
+            <li>usePermissions(projectId?) → { workspaceRole, projectRole, isOwner, isAdmin, canCreateIssue, canEditIssue, canDeleteIssue, canManageSprints, canManageProjectSettings, canManageMembers, canInviteMembers, canDeleteProject, canCreateProject, canEditWorkflows, canAddComment, canLogWork, canAddAttachment, canLinkIssues, loaded }
+              <span class="desc">Effective rank = <code>max(workspaceRank, matched projectRank)</code>; Owner/workspace-Admin always max. Booleans compare effective rank to <code>ROLE_RANK</code> thresholds (Member / Admin). <span class="tag">JL-284</span> added <code>canLogWork</code> / <code>canAddAttachment</code> / <code>canLinkIssues</code> (all Member+) and put the formerly-dead <code>canAddComment</code> into use, so every write affordance can be gated.</span></li>
+          </ul>
+          <div class="note">
+            <b>Viewer read-only enforcement in the UI <span class="tag">JL-284 / JL-285</span></b>
+            IssueDetailPage now gates every write control — status/assignee/priority/type/due-date/estimate/story-points
+            and all inline sidebar fields, description edit, log-work, attach + delete-attachment, sub-task create,
+            link add/remove, clone, the comment composer, and reactions — behind the matching capability, rendering the
+            plain value for Viewers. BoardPage and ActiveSprintPage set <code>draggable={canEditIssue}</code>, guard the
+            drop handler, show read-only status text for Viewers, and gate <em>Complete sprint</em>
+            (<code>canManageSprints</code>) and <em>Delete board</em> (<code>canManageProjectSettings</code>). The
+            editor import is lazy-loaded so the read-only view stays light. <em>Note (JL-289, open):</em> effective rank
+            is <code>max()</code>, so a project <em>Viewer</em> role only restricts a workspace Viewer — capping
+            permissions downward for a workspace Member is a tracked design decision.
+          </div>
+
+          <h3>6.3 SVG chart components <span class="tag">src/components/charts</span></h3>
+          <ul class="sig-list">
+            <li>SvgBarChart({ data = [], series = [{key,name,color}], width = 480, height = 260, grouped = true, ariaLabel }) → JSX
+              <span class="desc">Grouped/side-by-side bars per category; hover tooltip; used by velocity/throughput reports (JL-49/51).</span></li>
+            <li>SvgLineChart({ data = [], series, width = 480, height = 260, ariaLabel }) → JSX
+              <span class="desc">Multi-series polyline with per-point hover; used by burndown/burnup and created-vs-resolved.</span></li>
+            <li>SvgAreaChart({ data = [], series = [], width = 640, height = 300, ariaLabel }) → JSX
+              <span class="desc">Stacked bands (bottom→top) whose top edge is the cumulative total; used by the Cumulative Flow Diagram (JL-50).</span></li>
+          </ul>
+          <p><code>data</code> rows are <code>{ label, [seriesKey]: number }</code>; <code>series</code> entries map a
+            <code>key</code> to a display <code>name</code> and <code>color</code>. All three are pure, self-contained SVG
+            (no chart library), theme-aware, and accessible via <code>ariaLabel</code>.</p>
+        </section>
+
+        <!-- 7 -->
+        <section id="errors" class="section">
+          <h2>7. Error handling, validation &amp; testing</h2>
+          <div class="table-wrap"><table class="wide">
+            <thead><tr><th>Layer</th><th>Pattern</th></tr></thead>
+            <tbody>
+              <tr><td>Async routes</td><td>Every handler wrapped in <code>asyncHandler</code>; rejections flow to the terminal <code>errorHandler</code>.</td></tr>
+              <tr><td>Terminal handler</td><td><code>errorHandler(err, req, res, next)</code> logs server-side and returns a generic <code>500 { error }</code> — no internal leakage.</td></tr>
+              <tr><td>Auth failures</td><td>401 for missing/invalid JWT or API token; 403 for insufficient workspace / project role or missing token scope.</td></tr>
+              <tr><td>Domain guards</td><td>409 for disallowed workflow transitions and the sub-task close-guard; 400 for invalid input (status/priority/type, nested sub-tasks, failed transition validators, unknown JQL field).</td></tr>
+              <tr><td>Shared validation</td><td><code>validate.js</code> exports <code>validStatuses/validPriorities/validIssueTypes</code>, <code>isAllowedEmail()</code>, and <code>hashPassword()/verifyPassword()</code> (PBKDF2-SHA512, 100k iterations, <code>timingSafeEqual</code>).</td></tr>
+              <tr><td>Injection safety</td><td>JQL fields resolved through a whitelist (<code>FIELD_MAP</code>); values always bound. Workflow <code>set_field</code> restricted to <code>SETTABLE_FIELDS</code>.</td></tr>
+              <tr><td>Non-fatal side effects</td><td>Automation, webhook dispatch, post-functions, and email are invoked fire-and-forget with <code>.catch(() =&gt; {})</code> so they never fail the primary response.</td></tr>
+              <tr><td>Client 403 UX</td><td><code>api()</code> emits a <code>permission-denied</code> window event → MUI Snackbar warning.</td></tr>
+            </tbody>
+          </table></div>
+
+          <h3>Testing conventions</h3>
+          <ul>
+            <li><strong>Backend unit (<code>server/__tests__/</code>):</strong> 116 files. <code>vi.mock('../db.js')</code> replaces the pool; a <code>runRoute</code> helper executes the full middleware + handler chain sequentially, honouring <code>asyncHandler</code>'s fire-and-forget promise. Pure helpers (TOTP vectors, <code>parseJql</code>, <code>roleHasPermission</code>, <code>isTransitionAllowed</code>, <code>pickWorkspaceId</code>, <code>RoomHub</code> presence/broadcast, audit-log <code>verifyChain</code>) are unit-tested directly.</li>
+            <li><strong>Backend integration (<code>server/test/</code>):</strong> real PostgreSQL with an isolated schema per suite (<code>test_&lt;hex&gt;</code>) via <code>createTestDb()</code>, dropped by <code>cleanTestDb()</code> — enables parallel runs.</li>
+            <li><strong>Frontend (<code>src/test/</code>):</strong> 56 Testing Library + jsdom component test files.</li>
+            <li><strong>Test DB:</strong> <code>TEST_DATABASE_URL</code> (default <code>postgresql://jira_lite:jira_lite_dev@localhost:5432/jira_lite_test</code>).</li>
+          </ul>
+        </section>
+
+        <!-- 8 -->
+        <section id="build" class="section">
+          <h2>8. Build / run / test / deploy</h2>
+          <div class="table-wrap"><table class="wide">
+            <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>npm run dev</code></td><td>Vite (5173) + Express (4000) concurrently</td></tr>
+              <tr><td><code>npm run dev:client</code> / <code>dev:server</code></td><td>Frontend only / backend only (nodemon)</td></tr>
+              <tr><td><code>npm run build</code></td><td>Production bundle to <code>/dist</code></td></tr>
+              <tr><td><code>npm run lint</code></td><td>ESLint flat config (separate FE/BE blocks)</td></tr>
+              <tr><td><code>npm run test</code> / <code>test:watch</code></td><td>Vitest single run / watch</td></tr>
+              <tr><td><code>npx vitest run &lt;file&gt;</code></td><td>Single test file</td></tr>
+            </tbody>
+          </table></div>
+          <ul>
+            <li><strong>Ports:</strong> Vite dev server <code>5173</code> proxies <code>/api/*</code> to Express <code>4000</code> (see <code>vite.config.js</code>).</li>
+            <li><strong>Config:</strong> <code>server/config.js</code> reads <code>PORT</code>, <code>DATABASE_URL</code>, <code>JWT_SECRET</code>, <code>JWT_EXPIRES_IN</code>, <code>APP_URL</code>, <code>CORS_ORIGIN</code>, OAuth client ids/secrets, and SMTP settings from <code>.env</code>, each with a development default.</li>
+            <li><strong>Startup:</strong> <code>initializeDatabase()</code> runs idempotent <code>CREATE TABLE IF NOT EXISTS</code> + guarded <code>ALTER TABLE</code> migrations + default seeds (priorities/statuses, permission &amp; notification schemes, default workspace) before <code>app.listen()</code>.</li>
+            <li><strong>Data store:</strong> PostgreSQL 16 (Docker Compose or local); <code>pg.Pool</code> with graceful shutdown on <code>SIGINT/SIGTERM</code>.</li>
+          </ul>
+
+          <h3>Deploy</h3>
+          <p>Two in-repo paths. <code>deploy.sh</code> (dev/demo) stops the running app, fast-forwards to
+            <code>origin/main</code>, ensures <code>.env</code>+<code>JWT_SECRET</code> and Postgres are up, restarts
+            <code>npm run dev</code> detached, and polls <code>/api/health</code>. <code>deploy.prod.sh</code>
+            additionally <code>npm run build</code>s the SPA, publishes <code>dist/</code> (nginx <code>root</code>),
+            reloads the API under <strong>PM2</strong> (<code>ecosystem.config.cjs</code>, single fork for the in-memory
+            <code>/ws</code> hub) or <strong>systemd</strong> (<code>PROCESS_MANAGER=systemd</code>), reloads nginx
+            (<code>deploy/nginx/jira-lite.conf</code> — serves <code>dist/</code>, proxies <code>/api/*</code> with
+            buffering off for SSE, upgrades <code>/ws</code>), health-checks, and posts a Slack message.</p>
+          <div class="table-wrap"><table class="wide">
+            <thead><tr><th>Artifact</th><th>Role</th></tr></thead>
+            <tbody>
+              <tr><td><code>deploy.sh</code></td><td>Dev/demo deploy: <code>npm run dev</code>, Vite <code>:5173</code> + API <code>:4000</code></td></tr>
+              <tr><td><code>deploy.prod.sh</code></td><td>Prod deploy: build → nginx <code>dist/</code> → PM2/systemd API → health-check → Slack</td></tr>
+              <tr><td><code>ecosystem.config.cjs</code></td><td>PM2 config — <code>jira-lite-api</code>, <code>instances:1</code>, fork mode (realtime is in-memory)</td></tr>
+              <tr><td><code>deploy/systemd/jira-lite-api.service</code></td><td>systemd <code>Type=simple</code> unit alternative (SIGTERM clean shutdown, hardening)</td></tr>
+              <tr><td><code>deploy/nginx/jira-lite.conf</code></td><td>Static SPA + reverse proxy (<code>/api</code> SSE-friendly) + <code>/ws</code> upgrade</td></tr>
+              <tr><td><code>.github/workflows/ci.yml</code></td><td>CI: lint · Vitest (Postgres 16 service) · Vite build, on every push/PR</td></tr>
+              <tr><td><code>.github/workflows/deploy.yml</code></td><td>Auto-deploy on <code>workflow_run</code> after green CI on <code>main</code>: SSH → <code>deploy.prod.sh</code> → Slack</td></tr>
+              <tr><td><code>.github/workflows/security-scan.yml</code></td><td>npm audit + in-repo secret scan + gitleaks (push/PR/weekly cron)</td></tr>
+            </tbody>
+          </table></div>
+          <pre class="mermaid">
+flowchart LR
+    push([push to main]) --> ci["CI: lint · test · build"]
+    ci -->|green| dep["Deploy workflow (workflow_run)"]
+    dep -->|SSH| box["Server: deploy.prod.sh"]
+    box --> build["npm run build → dist/"]
+    build --> pm["PM2 / systemd reload API (+ /ws)"]
+    pm --> ngx["nginx -t &amp; reload"]
+    ngx --> hc{"/api/health ok?"}
+    hc -->|yes| ok["live + Slack ✅"]
+    hc -->|no| bad["fail + logs + Slack ❌"]
+          </pre>
+          <p class="diagram-caption">CI-gated production release — a single concurrency group serializes deploys; Slack is notified from both the workflow and the script. Config-gated integrations (SSO/SCIM/S3/inbound-email/Slack) stay dormant until their env vars are set.</p>
+        </section>
+
+        <footer class="doc-footer">
+          <span>ECM JIRA Clone — Low-Level Design · updated 2026-07-20</span>
+          <span><a href="hld.html">← Back to the High-Level Design</a></span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/mermaid.min.js"></script>
+  <script>
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark'
+      || (document.documentElement.getAttribute('data-theme') !== 'light'
+          && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
+  </script>
+  <script>
+    (function () {
+      const links = Array.from(document.querySelectorAll('.side-nav a[href^="#"]'));
+      const map = new Map();
+      links.forEach((l) => { const id = l.getAttribute('href').slice(1); const el = document.getElementById(id); if (el) map.set(el, l); });
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            links.forEach((l) => l.classList.remove('active'));
+            const a = map.get(e.target); if (a) a.classList.add('active');
+          }
+        });
+      }, { rootMargin: '-15% 0px -75% 0px', threshold: 0 });
+      map.forEach((_l, el) => obs.observe(el));
+      document.querySelectorAll('.side-nav a[href^="#"]').forEach((a) =>
+        a.addEventListener('click', () => document.querySelector('.side-nav').classList.remove('open')));
+    })();
+  </script>
+</body>
+</html>

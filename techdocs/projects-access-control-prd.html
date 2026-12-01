@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECM JIRA Clone — Projects &amp; Access Control PRD</title>
+<style>
+  :root{--bg:#fff;--fg:#172b4d;--muted:#5e6c84;--line:#dfe1e6;--accent:#0052cc;--accent-soft:#deebff;--ok:#e3fcef;--ok-fg:#006644;--warn:#fffae6;--warn-fg:#974f00;--bad:#ffebe6;--bad-fg:#bf2600;--code:#f4f5f7}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--fg);background:#f4f5f7;line-height:1.55}
+  .wrap{max-width:980px;margin:0 auto;padding:40px 24px 80px}
+  header.doc{background:linear-gradient(135deg,#0052cc,#0747a6);color:#fff;border-radius:12px;padding:32px 36px;margin-bottom:28px}
+  header.doc h1{margin:0 0 6px;font-size:28px}
+  header.doc .sub{opacity:.9;font-size:15px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:16px;font-size:13px;opacity:.95}
+  section{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:24px 28px;margin-bottom:20px}
+  h2{font-size:20px;margin:0 0 14px;padding-bottom:8px;border-bottom:2px solid var(--accent-soft)}
+  h3{font-size:16px;margin:20px 0 8px}
+  p{margin:0 0 12px}
+  ul,ol{margin:0 0 12px;padding-left:22px}
+  li{margin:4px 0}
+  code{background:var(--code);padding:1px 6px;border-radius:4px;font-family:"SF Mono",Consolas,monospace;font-size:13px}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#fafbfc;font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+  .pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600}
+  .pill.done{background:var(--ok);color:var(--ok-fg)}
+  .pill.todo{background:var(--accent-soft);color:var(--accent)}
+  .role{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+  .role.owner{background:#403294;color:#fff}.role.admin{background:#0052cc;color:#fff}.role.member{background:#e3fcef;color:#006644}.role.viewer{background:#f4f5f7;color:#5e6c84;border:1px solid #dfe1e6}
+  .callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;font-size:14px}
+  .callout.ok{border-color:#00875a;background:var(--ok);color:var(--ok-fg)}
+  .callout.warn{border-color:#ff8b00;background:var(--warn);color:var(--warn-fg)}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="doc">
+  <h1>Projects &amp; Access Control — Product Requirements</h1>
+  <div class="sub">Who may create, manage, and act on projects — and how the UI must reflect it</div>
+  <div class="meta">
+    <span><b>Version:</b> 1.0</span>
+    <span><b>Date:</b> 2026-07-22</span>
+    <span><b>Status:</b> Implemented (JL-292–294); JL-295/296 backlog</span>
+    <span><b>Source:</b> origin/main @ 0309319</span>
+    <span><b>Owner:</b> sirisha@sedintechnologies.com</span>
+  </div>
+</header>
+
+<section>
+  <h2>1. Summary</h2>
+  <p>Access control has two tiers — <b>workspace roles</b> (<span class="role owner">Owner</span> &gt; <span class="role admin">Admin</span> &gt; <span class="role member">Member</span> &gt; <span class="role viewer">Viewer</span>) and optional <b>per-project roles</b> (Viewer/Member/Admin/Lead) — and the backend enforces both on every mutating endpoint. The gap this PRD addresses is <b>permission-UI parity</b>: several pages rendered create/edit/delete controls to users who could not use them (the backend still returned 403), which is confusing and, for a Viewer, wrong. The driving requirement — <b>"a Viewer must not have access to create a Project"</b> — is now enforced in the UI as well as the API.</p>
+  <div class="callout"><b>Core principle.</b> Every actionable control must be gated by the <code>usePermissions()</code> capability that matches its backend guard. A control must never rely on prop-presence or data-availability as a proxy for permission.</div>
+</section>
+
+<section>
+  <h2>2. Roles &amp; the permission model</h2>
+  <p>Ranks: <code>Viewer 1 &lt; Member 2 &lt; Admin 3 &lt; Lead 4</code> (Lead is the top <em>project</em> tier; Owner is a workspace flag that always bypasses). For project-scoped actions the effective permission is <code>max(workspaceRank, projectRank)</code>, so a project Member/Admin role can <em>elevate</em> a workspace Viewer on that project; workspace Admin/Owner bypass all project checks. Frontend: <code>src/hooks/usePermissions.js</code>. Backend mirror: <code>server/middleware/authorize.js</code> (<code>requireRole</code>, <code>requireProjectRole</code>, <code>requireProjectRead/Write</code>).</p>
+</section>
+
+<section>
+  <h2>3. Project creation</h2>
+  <p>Governed by a workspace setting, <code>project_creation_policy</code> (Admin-editable via <code>GET/PUT /api/workspace-settings</code>; delivered to the client in the login payload):</p>
+  <table>
+    <thead><tr><th>Policy</th><th>Who may create a project</th><th>Viewer?</th></tr></thead>
+    <tbody>
+      <tr><td><code>all_members</code> (default)</td><td>Workspace Member and above (+ Owner)</td><td class="role viewer">No (rank 1 &lt; Member)</td></tr>
+      <tr><td><code>admins_only</code></td><td>Workspace Admin/Owner only</td><td class="role viewer">No</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><b>Backend:</b> <code>POST /api/projects</code> runs <code>enforceProjectCreationPolicy</code> — Owner always allowed, otherwise minimum rank Admin or Member per policy, else <code>403 "Insufficient permissions to create projects"</code>.</li>
+    <li><b>Frontend:</b> <code>canCreateProject</code> = (policy <code>admins_only</code> ? <code>isAdmin</code> : <code>workspaceRank ≥ Member</code>). <b>Under both policies a Viewer is false.</b></li>
+  </ul>
+  <div class="callout ok"><b>Requirement met.</b> A Viewer can neither submit <code>POST /api/projects</code> (403) nor, after JL-292, <em>see</em> any "Create project" control.</div>
+</section>
+
+<section>
+  <h2>4. Project management &amp; configuration</h2>
+  <table>
+    <thead><tr><th>Action</th><th>Backend guard</th><th>Frontend capability</th></tr></thead>
+    <tbody>
+      <tr><td>Rename / edit details (<code>PUT /:id</code>), Archive/Unarchive, Delete, project-member CRUD</td><td><code>requireProjectRole('Admin')</code> (project Admin/Lead or workspace Admin/Owner)</td><td><code>canManageProjectSettings</code> / <code>canDeleteProject</code></td></tr>
+      <tr><td>Workspace config: priorities, statuses, components, security levels, permission/notification schemes, screens, field config, workflows, members/users, invitations</td><td><code>requireRole('Admin')</code> (workspace Admin/Owner)</td><td><code>isAdmin</code> / <code>canEditWorkflows</code> / <code>canManageMembers</code> / <code>canManageUsers</code></td></tr>
+      <tr><td>Issue writes (create/edit/status/delete, worklog, comment, attach, link, bulk)</td><td><code>requireProjectWrite</code> (project membership + effective rank ≥ Member)</td><td><code>canCreateIssue</code> / <code>canEditIssue</code> / <code>canDeleteIssue</code> / <code>canLogWork</code> / <code>canAddAttachment</code> / <code>canLinkIssues</code></td></tr>
+    </tbody>
+  </table>
+  <p>Non-admin users only see projects they belong to (member or lead); workspace Admin/Owner see all.</p>
+</section>
+
+<section>
+  <h2>5. Delivered — UI parity fixes</h2>
+  <table>
+    <thead><tr><th>Ticket</th><th>Surface</th><th>Fix</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>JL-292</td><td>ProjectsPage</td><td>"Create project" buttons gated by <code>canCreateProject</code>; per-row Archive/Restore/Move-to-trash menu gated by <code>isAdmin</code>. Viewers get a read-only list.</td><td><span class="pill done">Done</span></td></tr>
+      <tr><td>JL-293</td><td>ProjectSettingsPage</td><td>Details tab read-only without <code>canManageProjectSettings</code> (inputs disabled; Save/Discard/Archive hidden); Fields/Permissions/Screens/Field-config tabs hidden unless <code>isAdmin</code>; non-admins default to the Details tab.</td><td><span class="pill done">Done</span></td></tr>
+      <tr><td>JL-294</td><td>List view (issue list)</td><td>Row checkboxes, bulk Status/Priority/Delete bar, and inline "+ Create" gated by <code>canEditIssue</code>/<code>canDeleteIssue</code>/<code>canCreateIssue</code>.</td><td><span class="pill done">Done</span></td></tr>
+    </tbody>
+  </table>
+  <p class="muted">Already-correct surfaces (no change needed): Sidebar create-project (<code>canCreateProject</code>), TeamsPage, WorkflowEditorPage, UserManagementPage, WebhooksPage, ReleasesPage, SharedDashboardsPage, FiltersPage.</p>
+</section>
+
+<section>
+  <h2>6. Backlog</h2>
+  <table>
+    <thead><tr><th>Ticket</th><th>Item</th><th>Notes</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>JL-295</td><td>Topbar global "+ Create" is over-restrictive for a workspace-Viewer who is a project Member/Lead</td><td>Under-permissive (not a privilege exposure); derive create-eligibility from any project role ≥ Member.</td><td><span class="pill todo">To Do</span></td></tr>
+      <tr><td>JL-296</td><td>Cross-project boards / dashboard gadget writes lack backend role enforcement</td><td>Any authed user (incl. Viewer) can mutate shared boards; add a Member+ guard (needs a small policy decision). Full-stack.</td><td><span class="pill todo">To Do</span></td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn"><b>Related open design (JL-289).</b> Effective rank is <code>max()</code>, so an explicit project <em>Viewer</em> role only restricts a workspace Viewer — capping a workspace Member down to read-only on a specific project is a separate design decision.</div>
+</section>
+
+<footer>ECM JIRA Clone · Projects &amp; Access Control PRD v1.0 · generated 2026-07-22 · source origin/main @ 0309319</footer>
+</div>
+</body>
+</html>

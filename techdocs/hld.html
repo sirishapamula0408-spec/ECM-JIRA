@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HLD — ECM JIRA Clone</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="logo">EJ</span>
+      <span>ECM JIRA Clone <span class="sub">— Technical Design</span></span>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="menu-toggle" aria-label="Toggle navigation" onclick="document.querySelector('.side-nav').classList.toggle('open')">☰</button>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="hld.html" class="active">HLD</a>
+        <a href="lld.html">LLD</a>
+        <a href="jira-lite-audit-observations.html">Audit</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side-nav">
+      <div class="side-title">High-Level Design</div>
+      <ol>
+        <li><a href="#intro">1. Introduction &amp; scope</a></li>
+        <li><a href="#stack">2. Tech stack</a></li>
+        <li><a href="#context">3. System context</a></li>
+        <li><a href="#architecture">4. Logical architecture</a></li>
+        <li><a href="#pipeline">5. Request &amp; middleware pipeline</a></li>
+        <li><a href="#modules">6. Capability &amp; module map</a></li>
+        <li><a href="#security">7. Security, RBAC &amp; tenancy</a></li>
+        <li><a href="#flows">8. Key runtime flows</a></li>
+        <li><a href="#data">9. Data architecture</a></li>
+        <li><a href="#nfr">10. Cross-cutting concerns</a></li>
+        <li><a href="#deploy">11. Deployment view</a></li>
+      </ol>
+      <div class="divider"></div>
+      <div class="side-title">Documents</div>
+      <ol class="cross-link">
+        <li><a href="lld.html">Low-Level Design →</a></li>
+        <li><a href="jira-lite-audit-observations.html">Audit Observations →</a></li>
+        <li><a href="index.html">Home →</a></li>
+      </ol>
+    </aside>
+
+    <main class="content">
+      <div class="content-inner">
+
+        <div class="doc-hero">
+          <h1>High-Level Design</h1>
+          <p class="doc-subtitle">The what and why — architecture at high altitude.</p>
+          <div class="meta-row">
+            <span><b>System:</b> ECM JIRA Clone (JIRA Lite)</span>
+            <span><b>Audience:</b> Engineers, reviewers, new joiners</span>
+            <span><b>Companion:</b> <a href="lld.html">Low-Level Design</a></span>
+          </div>
+          <div class="meta-row">
+            <span><b>Last updated:</b> 2026-07-20</span>
+            <span><b>Source of truth:</b> <code>origin/main</code></span>
+          </div>
+        </div>
+
+        <div class="note">
+          <b>What changed in this revision (2026-07-20)</b>
+          Refreshed every view to the current <code>main</code>: the platform has grown from ~41 to
+          <b>71 route modules</b>, from 5 to <b>21 services</b>, from 6 to <b>12 middleware</b>, and from ~56 to
+          <b>~102 tables</b> (<b>~384 endpoints</b>). Newly documented: the <b>real-time WebSocket hub</b> (<code>/ws</code>),
+          the <b>security-hardening middleware belt</b> (CSP/headers, rate-limiting, login lockout, IP allow-list, CORS
+          allow-list, request-correlation logging, fail-fast config validation), <b>live SSO</b> (OIDC/SAML) and
+          <b>SCIM 2.0</b> provisioning, a <b>tamper-evident hash-chained audit log</b>, <b>cloud (S3) attachment
+          storage</b>, an in-process <b>automation scheduler</b>, ITSM surfaces (incidents/on-call, customer portal,
+          queues, knowledge base, inbound email), analytics/reporting (report builder, BI export, time-in-status,
+          portfolio, advanced roadmap), and a substantially expanded <b>deployment view</b> (dev <code>deploy.sh</code> vs
+          production <code>deploy.prod.sh</code> with nginx + PM2/systemd, CI-gated GitHub Actions auto-deploy, Slack
+          notifications).
+        </div>
+
+        <section id="intro" class="section">
+          <h2>1. Introduction &amp; scope</h2>
+          <p>ECM JIRA Clone is a full-stack agile project-management application modeled on Atlassian JIRA. Teams
+            organize work into <strong>projects</strong> inside a <strong>workspace</strong>, break work into a hierarchy of
+            <strong>issues</strong> (Epic → Story / Task / Bug → Sub-task), enrich them with labels, attachments, links,
+            worklogs, custom fields, components, votes and a full change history, then plan and run the work on
+            <strong>boards</strong>, a <strong>backlog</strong>, <strong>sprints</strong> and <strong>releases</strong>.
+            Teams collaborate through comments, @mentions, notifications, real-time presence, an activity feed, a wiki
+            and knowledge base, goals/OKRs, and outbound webhooks, run ITSM workflows (customer portal, request queues,
+            incidents/on-call, SLAs), and observe progress through a suite of analytics reports.</p>
+          <p>The system is a <strong>single-page application</strong> (React 19 + Vite) talking to a
+            <strong>stateless REST API</strong> (Express 5) backed by <strong>PostgreSQL</strong>. The same API process
+            also hosts a <strong>real-time collaboration hub</strong> over WebSockets (<code>/ws</code>). Authentication
+            is JWT-based with optional <strong>TOTP multi-factor auth</strong>, a config-gated <strong>OAuth/OIDC/SAML
+            SSO</strong> path, and <strong>SCIM 2.0</strong> user provisioning; authorization is a two-tier role model
+            spanning the workspace and individual projects, extensible via permission, notification and security
+            <strong>schemes</strong>. The platform exposes a token-authenticated <strong>public REST API</strong> with an
+            OpenAPI specification, and is protected by a belt of security middleware (CSP, rate limiting, login lockout,
+            IP allow-listing, strict CORS).</p>
+          <p><b>In scope for this HLD:</b> the system's structure, its major capability domains, the security and
+            multi-tenancy model, representative end-to-end runtime flows, the data architecture at a group level,
+            cross-cutting non-functional characteristics, and the deployment topology. Detailed endpoint tables, function
+            signatures, and the full ER model live in the <a href="lld.html">LLD</a>.</p>
+          <div class="note">
+            <b>Scale of the delivered system</b>
+            71 Express route modules, 21 domain services, 12 middleware modules, ~102 PostgreSQL tables and ~384
+            HTTP endpoints, 40 React pages and 57 API client modules, exercised by 170+ Vitest test files.
+          </div>
+        </section>
+
+        <section id="stack" class="section">
+          <h2>2. Tech stack</h2>
+          <p>Versions are taken from <code>package.json</code>. The project is pure ESM (<code>"type": "module"</code>).</p>
+          <div class="table-wrap">
+            <table class="wide">
+              <thead><tr><th>Area</th><th>Technology</th><th>Version</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td rowspan="6">Frontend</td><td>React / React DOM</td><td>19.2</td><td>Component UI, hooks, context state</td></tr>
+                <tr><td>React Router DOM</td><td>7.x</td><td>Client-side routing (<code>BrowserRouter</code>)</td></tr>
+                <tr><td>MUI Material + Icons</td><td>7.3</td><td>Component library &amp; iconography</td></tr>
+                <tr><td>Emotion (react / styled)</td><td>11.x</td><td>MUI styling engine</td></tr>
+                <tr><td>Vite</td><td>7.3</td><td>Dev server, <code>/api</code> proxy, production build</td></tr>
+                <tr><td>SVG + CSS custom properties</td><td>—</td><td>Hand-rolled charts; layout + light/dark theming</td></tr>
+                <tr><td rowspan="6">Backend</td><td>Express</td><td>5.2</td><td>HTTP API framework</td></tr>
+                <tr><td>ws</td><td>8.21</td><td>WebSocket server for the <code>/ws</code> real-time hub</td></tr>
+                <tr><td>pg (node-postgres)</td><td>8.13</td><td>PostgreSQL client + connection pool</td></tr>
+                <tr><td>jsonwebtoken</td><td>9.0</td><td>JWT sign / verify (HTTP + WebSocket auth)</td></tr>
+                <tr><td>nodemailer</td><td>8.x</td><td>SMTP email (notifications, digests, invitations)</td></tr>
+                <tr><td>dotenv</td><td>17.x</td><td>Environment config; native crypto for hashing/HMAC/TOTP</td></tr>
+                <tr><td rowspan="3">Quality / CI</td><td>Vitest</td><td>4.0</td><td>Unit + integration test runner</td></tr>
+                <tr><td>Testing Library / jsdom</td><td>16.x / 28</td><td>Component testing</td></tr>
+                <tr><td>ESLint · GitHub Actions · gitleaks</td><td>9.x</td><td>Flat-config lint, CI/CD, secret scanning</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note">
+            <b>Native crypto only — near-zero external security dependencies</b>
+            Password hashing uses Node's built-in <code>crypto.pbkdf2</code> (SHA-512, per-user salt, timing-safe
+            compare); webhook signing uses <code>crypto.createHmac</code> (SHA-256); TOTP MFA is a hand-written RFC 6238
+            implementation over <code>crypto</code> HMAC-SHA1; API tokens are SHA-256 hashed at rest; and the audit log
+            is a SHA-256 hash-chain. The only runtime additions beyond the framework are <code>ws</code> (WebSockets)
+            and the optional, config-gated SSO libraries (<code>openid-client</code>, <code>@node-saml/node-saml</code>).
+          </div>
+        </section>
+
+        <section id="context" class="section">
+          <h2>3. System context</h2>
+          <p>The browser SPA is served and proxied by Vite in development (nginx in production). Interactive users
+            authenticate with a JWT — over HTTP for REST calls and over a <code>?token=</code> query param for the
+            WebSocket hub. Machine clients call a separate token-authenticated public API; enterprise IdPs drive SSO
+            (OIDC/SAML) and SCIM provisioning. All data access goes through the Express API, which owns the PostgreSQL
+            database and initiates the outbound integrations: SMTP email, HMAC-signed HTTP webhooks, optional
+            S3-compatible object storage for attachments, and (via linking metadata + inbound webhooks) external Git and
+            CI/CD systems and an inbound-email provider.</p>
+          <pre class="mermaid">
+flowchart LR
+    user([Team member / browser])
+    machine([API client / script])
+    idp["Enterprise IdP<br/>OAuth · OIDC · SAML · SCIM"]
+    mail["Inbound email provider"]
+
+    subgraph client["Client tier"]
+      spa["React 19 SPA<br/>MUI · React Router"]
+    end
+    subgraph edge["Edge"]
+      proxy["Vite dev :5173<br/>/ nginx (prod)"]
+    end
+    subgraph server["Application tier"]
+      api["Express 5 REST API :4000<br/>JWT + API-token auth"]
+      ws["/ws realtime hub<br/>(same process)"]
+    end
+    db[("PostgreSQL<br/>~102 tables")]
+    smtp["SMTP relay<br/>(nodemailer)"]
+    s3["S3-compatible<br/>object storage (opt)"]
+    hooks["Webhook receivers<br/>Slack · Teams · generic"]
+    devops["External Git / CI-CD<br/>(links + status)"]
+
+    user -->|HTTPS| spa
+    spa -->|"fetch /api/*"| proxy
+    spa -.->|"WebSocket /ws?token="| proxy
+    proxy -->|proxy| api
+    proxy -.->|upgrade| ws
+    machine -->|"Bearer API token"| api
+    api -->|"SQL (pg pool)"| db
+    api -.->|email| smtp
+    api -.->|"attachments"| s3
+    api -.->|"HMAC-signed POST"| hooks
+    api -.->|"link / metadata"| devops
+    idp -.->|"OAuth/OIDC/SAML/SCIM"| api
+    mail -.->|"inbound webhook"| api
+          </pre>
+          <p class="diagram-caption">System context — solid lines are the primary request path; dashed lines are outbound, real-time, or optional integrations.</p>
+        </section>
+
+        <section id="architecture" class="section">
+          <h2>4. Logical architecture</h2>
+          <p>The frontend is layered into pages, a stack of nested React context providers, and a thin fetch-based API
+            client (one domain module per backend router). The backend is a classic
+            <strong>routes → middleware → services → data-access</strong> pipeline. A belt of security/observability
+            middleware runs first for every request; every protected route then passes through the same
+            <code>protect</code> chain (<code>authGuard → loadUserRoles → resolveWorkspace</code>) before reaching a
+            domain router. Cross-router side effects (automation, events/webhooks, notifications, email, real-time
+            publish, audit) are factored into shared services, and a co-hosted WebSocket hub broadcasts live updates.</p>
+          <pre class="mermaid">
+flowchart TB
+    subgraph FE["Frontend (src/)"]
+      direction TB
+      pages["Pages (40)<br/>Board · Backlog · IssueDetail · Reports · Roadmap<br/>Portfolio · Portal · Incidents · Wiki · KB · Automation"]
+      ctx["Context providers (7)<br/>Auth · Theme · Issue · Sprint<br/>AppData · Member · Notification"]
+      client["API client (57 modules)<br/>client.js: JWT + X-Workspace-Id inject · 401/403 handling"]
+      pages --> ctx --> client
+    end
+
+    subgraph BE["Backend (server/)"]
+      direction TB
+      entry["index.js<br/>Express app · security belt · route mount · /ws"]
+      belt["Security/observability belt<br/>requestLogger · securityHeaders · corsAllowList<br/>ipAllowlist · rateLimit"]
+      mw["Auth middleware<br/>authGuard · loadUserRoles · resolveWorkspace<br/>requireRole · loadProjectRole · requireProjectWrite · apiTokenAuth"]
+      routes["Domain routers (71)<br/>auth · issues · sprints · projects · workflows · reports<br/>portal · incidents · queues · kb · schemes · publicApi · ..."]
+      svc["Services (21)<br/>workflow · automation · scheduler · events · realtime<br/>jqlSearch · totp · sso · storage · auditLog · logger · ..."]
+      dal["Data access<br/>db.js: run/all/get · ? to \$N conversion · pg pool"]
+      entry --> belt --> mw --> routes
+      routes --> svc
+      routes --> dal
+      svc --> dal
+    end
+
+    db[("PostgreSQL")]
+    client -->|"HTTP JSON /api/*"| entry
+    client -.->|"WS /ws"| svc
+    dal --> db
+          </pre>
+          <p class="diagram-caption">Layered architecture — the SPA calls the API over JSON (and subscribes over WebSockets); the API funnels every request through a security belt then shared auth middleware into domain routers, which delegate cross-cutting behavior to services over one data-access layer.</p>
+        </section>
+
+        <section id="pipeline" class="section">
+          <h2>5. Request &amp; middleware pipeline</h2>
+          <p>Every request first crosses a security/observability belt (correlation-id logging, CSP + hardening headers,
+            strict CORS, IP allow-list, rate limiting). Then two authentication paths diverge. Interactive requests under
+            <code>/api/*</code> run the shared <code>protect</code> chain; machine requests under <code>/api/public/*</code>
+            authenticate by hashed API token and scope. A handful of surfaces are gated by their own shared secrets
+            (SCIM under <code>/scim/v2</code>, Git and inbound-email webhooks), and a small set is deliberately public
+            (auth, health/ready, OpenAPI docs).</p>
+          <pre class="mermaid">
+flowchart TB
+    req["Incoming request"] --> belt["Security belt<br/>requestLogger to securityHeaders to corsAllowList to ipAllowlist to rateLimit"]
+    belt --> which{"Path?"}
+
+    which -->|"/api/health, /api/ready,<br/>/api/openapi.json, /api/docs"| open["Public handler<br/>(no session)"]
+    which -->|"/api/auth/*"| authlim["auth rate-limit + login lockout"] --> ah["Auth handler"]
+    which -->|"/scim/v2, git/inbound webhooks"| shared["Shared-secret / HMAC gate"] --> shandler["Provisioning / webhook handler"]
+    which -->|"/api/public/*"| tok["apiTokenAuth<br/>hash token to api_tokens lookup"]
+    tok --> tokok{"valid &amp; not revoked?"}
+    tokok -->|no| e401t["401 Invalid/revoked token"]
+    tokok -->|yes| scope["requireScope('read'...)"] --> phandler["Public API handler"]
+
+    which -->|"all other /api/*"| ag{"authGuard<br/>valid Bearer JWT?"}
+    ag -->|no| e401["401 Authentication required"]
+    ag -->|yes| lur["loadUserRoles<br/>members to workspaceRole, memberId, isOwner"]
+    lur --> rw["resolveWorkspace<br/>X-Workspace-Id then default then seeded to req.workspaceId"]
+    rw --> guard{"Route guard"}
+    guard -->|"workspace-scoped"| rr{"requireRole(rank)"}
+    guard -->|"project-scoped"| lpr["loadProjectRole / requireProjectRead-Write<br/>(Owner/Admin bypass)"]
+    guard -->|"none"| handler["Domain handler"]
+    rr -->|ok| handler
+    rr -->|no| e403["403 Insufficient permissions"]
+    lpr -->|ok| handler
+    lpr -->|no| e403b["403 Insufficient project permissions"]
+
+    handler --> eh["errorHandler (terminal)"]
+    phandler --> eh
+          </pre>
+          <p class="diagram-caption">Request pipeline — the security belt runs first for all traffic; <code>protect = [authGuard, loadUserRoles, resolveWorkspace]</code> is applied uniformly to every protected router; per-route guards add only the final rank / project-access check. A terminal <code>errorHandler</code> catches everything.</p>
+          <div class="note">
+            <b>Best-effort tenancy resolution</b>
+            <code>resolveWorkspace</code> is non-blocking: it resolves <code>req.workspaceId</code> from the
+            <code>X-Workspace-Id</code> header, else the caller's default workspace membership, else the seeded
+            <code>default</code> workspace — and on any error simply continues with <code>null</code>. It never fails a
+            request, so it is safe on every protected route.
+          </div>
+        </section>
+
+        <section id="modules" class="section">
+          <h2>6. Capability &amp; module map</h2>
+          <p>The 71 routers group into capability domains on top of the identity/RBAC and security foundation. Each
+            domain maps to one or more routers, services and tables.</p>
+
+          <h3>Domains at a glance</h3>
+          <p>
+            <span class="chip">Identity, access &amp; security</span>
+            <span class="chip">Issues &amp; extensions</span>
+            <span class="chip">Agile delivery</span>
+            <span class="chip">Analytics &amp; reporting</span>
+            <span class="chip">Collaboration &amp; real-time</span>
+            <span class="chip">ITSM &amp; service management</span>
+            <span class="chip">DevOps integration</span>
+            <span class="chip">Platform &amp; extensibility</span>
+          </p>
+
+          <div class="table-wrap">
+            <table class="wide">
+              <thead><tr><th>Domain</th><th>Capabilities</th><th>Routers / services</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>Identity, access &amp; security</td>
+                  <td>Signup/login, JWT sessions, TOTP MFA, OAuth + live OIDC/SAML SSO, SCIM 2.0 provisioning, password
+                    reset &amp; policy, sessions/device management, profile, workspace &amp; project RBAC, invitations,
+                    permission / notification / issue-security schemes, security-policy &amp; IP allow-listing, tamper-evident audit log</td>
+                  <td><code>auth</code>, <code>profile</code>, <code>members</code>, <code>invitations</code>, <code>sessions</code>, <code>workspaces</code>, <code>workspaceSettings</code>, <code>schemes</code>, <code>securityLevels</code>, <code>securityPolicy</code>, <code>scim</code>, <code>auditLog</code> · <code>totp</code>, <code>sso</code>, <code>passwordPolicy</code>, <code>auditLog</code>, <code>projectAccess</code></td>
+                </tr>
+                <tr>
+                  <td>Issues &amp; extensions</td>
+                  <td>Issue CRUD &amp; hierarchy (Epic→Story/Task/Bug→Sub-task), labels, attachments (local or S3), links,
+                    dependencies, worklogs/estimates, custom fields, components, votes, comments/@mentions/reactions,
+                    per-issue history/audit, bulk ops, import/export, issue/field/screen/type/board config</td>
+                  <td><code>issues</code>, <code>comments</code>, <code>labels</code>, <code>attachments</code>, <code>issueLinks</code>, <code>dependencies</code>, <code>worklogs</code>, <code>customFields</code>, <code>components</code>, <code>votes</code>, <code>importExport</code>, <code>issueConfig</code>, <code>fieldConfig</code>, <code>screenSchemes</code>, <code>issueTypeSchemes</code>, <code>boardConfig</code> · <code>storage</code>, <code>thumbnails</code>, <code>virusScan</code>, <code>estimation</code></td>
+                </tr>
+                <tr>
+                  <td>Agile delivery</td>
+                  <td>Boards (swimlanes/WIP/quick-filters), cross-project boards, backlog, sprints + templates + retros,
+                    releases/versions, roadmap &amp; advanced roadmap with dependencies, configurable workflow engine +
+                    transitions, filters &amp; JQL-style search, saved list views &amp; favorites</td>
+                  <td><code>sprints</code>, <code>releases</code>, <code>roadmap</code>, <code>advancedRoadmap</code>, <code>crossProjectBoards</code>, <code>workflows</code>, <code>workflowTransitions</code>, <code>filters</code>, <code>listViews</code>, <code>favorites</code> · <code>workflow</code>, <code>jqlSearch</code></td>
+                </tr>
+                <tr>
+                  <td>Analytics &amp; reporting</td>
+                  <td>Dashboard + gadgets, burndown/burnup, cumulative flow, cycle/lead time, velocity, sprint &amp;
+                    capacity reports, time-in-status, portfolio, custom report builder + saved reports, BI/warehouse
+                    export, SLA policies, goals/OKRs, shared dashboards</td>
+                  <td><code>dashboard</code>, <code>dashboardGadgets</code>, <code>reports</code>, <code>reportBuilder</code>, <code>timeInStatusReports</code>, <code>portfolio</code>, <code>biExport</code>, <code>sla</code>, <code>goals</code>, <code>shared-dashboards</code> · <code>timeInStatusReport</code></td>
+                </tr>
+                <tr>
+                  <td>Collaboration &amp; real-time</td>
+                  <td>Notifications (+ SSE + email digest), watch/follow, activity feed, real-time presence &amp; live
+                    updates over <code>/ws</code>, approval workflows, project wiki (versioned + linked), knowledge base</td>
+                  <td><code>notifications</code>, <code>watchers</code>, <code>activity</code>, <code>events</code>, <code>approvals</code>, <code>wiki</code>, <code>kb</code> · <code>realtime</code>, <code>mentions</code>, <code>events</code></td>
+                </tr>
+                <tr>
+                  <td>ITSM &amp; service management</td>
+                  <td>Customer request portal &amp; request types, agent queues, incidents + on-call schedules/shifts,
+                    inbound email → issue, assets / CMDB</td>
+                  <td><code>portal</code>, <code>queues</code>, <code>incidents</code>, <code>inboundEmail</code>, <code>assets</code></td>
+                </tr>
+                <tr>
+                  <td>DevOps integration</td>
+                  <td>Git branch/PR/commit linking + provider webhook, CI/CD build status &amp; deployments, automation
+                    rules (WHEN–IF–THEN) with a time-based scheduler</td>
+                  <td><code>gitIntegration</code>, <code>cicd</code>, <code>automation</code> · <code>automation</code>, <code>scheduler</code></td>
+                </tr>
+                <tr>
+                  <td>Platform &amp; extensibility</td>
+                  <td>Outbound webhooks + central event bus, public REST API, API tokens, OpenAPI docs, plugin/app
+                    marketplace + registry, health/readiness probes, structured logging</td>
+                  <td><code>webhooks</code>, <code>publicApi</code>, <code>apiTokens</code>, <code>docs</code>, <code>marketplace</code>, <code>plugins</code>, <code>health</code> · <code>events</code>, <code>pluginRegistry</code>, <code>logger</code>, <code>migrations</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Most issue-scoped routers are mounted at <code>/api</code> with absolute sub-paths
+            (<code>/projects/:id/labels</code>, <code>/issues/:id/links</code>, …); the conversion of SQLite-style
+            <code>?</code> placeholders and the shared <code>protect</code> chain keep these routers uniform.</p>
+        </section>
+
+        <section id="security" class="section">
+          <h2>7. Security, RBAC &amp; multi-tenancy</h2>
+          <p>Authentication and authorization are separate concerns. Credentials prove <em>who</em> you are; the two-tier
+            role model (extensible via schemes) decides <em>what</em> you may do; and the workspace context bounds
+            <em>where</em>. A dedicated middleware belt hardens the transport.</p>
+          <ul>
+            <li><strong>Authentication (interactive):</strong> stateless Bearer JWT (<code>{ sub, email }</code>), verified on every protected request and on the WebSocket handshake. Optional <strong>TOTP MFA</strong> (RFC 6238): when enabled, login returns <code>mfaRequired</code> and no JWT is issued until a valid 6-digit code is supplied. A config-gated <strong>SSO</strong> path adds OAuth, live <strong>OIDC</strong> and <strong>SAML 2.0</strong> (all respond 501 until credentials are set), and <strong>SCIM 2.0</strong> handles IdP-driven user provisioning behind its own bearer token.</li>
+            <li><strong>Authentication (machine):</strong> user-generated <strong>API tokens</strong> (SHA-256 hashed at rest, <code>ecm_</code> prefix) authenticate the public API, carrying comma-separated <strong>scopes</strong> enforced by <code>requireScope</code>.</li>
+            <li><strong>Workspace roles:</strong> <span class="role owner">Owner</span> &gt; <span class="role admin">Admin</span> &gt; <span class="role member">Member</span> &gt; <span class="role viewer">Viewer</span>, ranked and enforced by <code>requireRole(...)</code>.</li>
+            <li><strong>Project roles:</strong> per-project Lead / Admin / Member / Viewer from <code>project_members</code> (plus project <em>lead</em>), enforced by <code>requireProjectRole(...)</code> and the newer access resolver <code>requireProjectRead</code> / <code>requireProjectWrite</code> (<code>canAccessProject</code> / <code>resolveProjectAccess</code>). Workspace Owner/Admin <strong>bypass</strong> project checks.</li>
+            <li><strong>Schemes:</strong> permission, notification and issue-level security <strong>schemes</strong> (with grants and rules) provide a configurable layer above the fixed role hierarchy.</li>
+            <li><strong>Transport hardening:</strong> CSP + security headers, strict CORS allow-list, IP allow-listing, general + auth-scoped rate limiting, login lockout after repeated failures, and fail-fast secret/config validation at boot.</li>
+          </ul>
+          <p>The authorization pipeline is applied consistently: authenticate, load the workspace role, optionally
+            resolve project access, then evaluate the required rank.</p>
+          <pre class="mermaid">
+flowchart TB
+    req["Protected /api request"] --> ag{"authGuard<br/>valid Bearer JWT?"}
+    ag -->|no| r401["401 Authentication required"]
+    ag -->|yes| lur["loadUserRoles<br/>workspaceRole · memberId · isOwner"]
+    lur --> rw["resolveWorkspace<br/>req.workspaceId"]
+    rw --> kind{"Route guard type"}
+    kind -->|"workspace-scoped"| rr{"requireRole<br/>rank &gt;= required?"}
+    kind -->|"project-scoped"| lpr["resolveProjectAccess<br/>member/lead + effective rank"]
+    lpr --> rpr{"Owner/Admin bypass<br/>or hasAccess &amp; rank OK?"}
+    rr -->|no| r403["403 Insufficient permissions"]
+    rr -->|yes| handler["Route handler"]
+    rpr -->|no| r403b["403 Insufficient project permissions"]
+    rpr -->|yes| handler
+          </pre>
+          <p class="diagram-caption">Authorization pipeline — the same chain gates every protected endpoint; workspace-scoped routes end in a rank check, project-scoped routes in an access + effective-rank check where a project role can elevate a workspace Viewer.</p>
+          <div class="note">
+            <b>Hierarchy, not exact match</b>
+            Roles are ranked (Viewer 1 · Member 2 · Admin 3 · Lead 4; Owner always bypasses). <code>requireRole('Member')</code>
+            therefore also admits Admin and Owner — a higher role always satisfies a lower requirement. The
+            project resolver takes <code>max(workspaceRank, projectRank)</code>, so a project Member/Admin role can
+            elevate a workspace Viewer for that project.
+          </div>
+          <div class="note">
+            <b>Multi-tenancy foundation</b>
+            The <code>workspaces</code> / <code>workspace_members</code> tables plus <code>resolveWorkspace</code>
+            establish per-request tenant context (<code>req.workspaceId</code>). Tenant-scoped analytics endpoints share
+            one accessibility rule via <code>loadAccessibleProjectIds()</code> (project member or lead, constrained to
+            the resolved workspace) so cross-tenant reads are consistently filtered.
+            <br><b>Membership is directory-authoritative (JL-291).</b> The <code>members</code> table is the source of
+            truth; member provisioning (seed / invite / admin-create) writes there, while only signup also writes
+            <code>workspace_members</code>. <code>isWorkspaceMember()</code> therefore accepts membership from
+            <em>either</em> table (or <code>members.is_owner</code>), so a sync gap can never lock the workspace Owner or
+            Admins out of their own tenant when the SPA sends <code>X-Workspace-Id</code>; an idempotent boot-time
+            backfill keeps <code>workspace_members</code> consistent for code that reads it directly.
+          </div>
+          <div class="note">
+            <b>Role enforcement, end to end (JL-284–291)</b>
+            The Member vs Viewer contract is enforced on both tiers. <b>Backend:</b> every issue-scoped mutation —
+            issue CRUD/status, comments, worklogs, attachments, links, <em>labels, custom-field values, comment
+            reactions, import/export</em> — is gated by <code>requireProjectWrite</code>/<code>requireProjectRead</code>
+            (Viewer read-only; a project Member, even a workspace Viewer, can write). Shared-dashboard create/clone is
+            Member-gated and clone enforces owner-or-public visibility. A router-scoping fix stops the tamper-evident
+            <em>audit-log</em> Admin gate from shadowing later <code>/api</code> routes. <b>Frontend:</b>
+            <code>usePermissions(projectId)</code> capabilities (incl. <code>canLogWork</code> /
+            <code>canAddAttachment</code> / <code>canLinkIssues</code>) hide/disable write controls for Viewers across
+            IssueDetailPage, Board and Active-Sprint (drag, status change, complete-sprint, delete-board), so read-only
+            stakeholders never see actionable controls.
+          </div>
+        </section>
+
+        <section id="flows" class="section">
+          <h2>8. Key runtime flows</h2>
+          <p>Five representative end-to-end flows show how the layers cooperate. A recurring pattern: primary state is
+            persisted synchronously, then side effects (history, automation, events/webhooks, notifications, email,
+            real-time publish) are dispatched <strong>non-fatally</strong> so they never fail the originating response.</p>
+
+          <h3>8.1 Login with MFA</h3>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as User (SPA)
+    participant A as /api/auth
+    participant DB as PostgreSQL
+    participant T as totp service
+
+    U->>A: POST /login { email, password }
+    A->>A: login-lockout check (too many fails? 429)
+    A->>DB: SELECT user (hash, mfa_enabled, mfa_secret)
+    A->>A: pbkdf2 verify (timing-safe)
+    alt password invalid
+        A-->>U: 401 Invalid credentials (record failure)
+    else MFA enabled and no code
+        A-->>U: 401 { mfaRequired: true }
+        U->>A: POST /login { ..., mfaCode }
+        A->>T: verifyTOTP(secret, code, window 1)
+        alt code invalid
+            A-->>U: 401 { mfaRequired: true }
+        else code valid
+            A-->>U: 200 { token (JWT), user }
+        end
+    else no MFA
+        A-->>U: 200 { token (JWT), user }
+    end
+    U->>U: store JWT (local/session), load app
+          </pre>
+          <p class="diagram-caption">Login + MFA — the JWT is withheld until both the password and (when enabled) the TOTP code verify; repeated failures trip the login lockout.</p>
+
+          <h3>8.2 Create &amp; transition an issue (workflow + automation + events + realtime)</h3>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as User (SPA)
+    participant H as /api/issues
+    participant W as workflow engine
+    participant DB as PostgreSQL
+    participant AU as automation
+    participant EV as events to webhooks
+    participant RT as realtime /ws
+
+    U->>H: PATCH /issues/:id/status { status }
+    H->>DB: load existing issue
+    H->>W: loadTransitions(projectId)
+    W-->>H: configured transitions (or none)
+    alt transition not allowed
+        H-->>U: 409 Transition not allowed
+    else validators fail
+        H-->>U: 400 Required field missing
+    else allowed
+        H->>DB: UPDATE issues SET status, sprint_id
+        H->>DB: recordHistory(status old->new, actor)
+        H->>W: applyPostFunctions (set_field / add_comment)
+        H->>AU: runStatusChangeAutomations(issue)
+        AU->>DB: assign / transition / comment / notify (direct, loop-safe)
+        H->>DB: re-read final issue
+        H-)EV: emitEvent('issue.status_changed') (fire-and-forget)
+        H-)RT: publish('issue:id', status_changed) (fire-and-forget)
+        H-->>U: 200 final issue state
+    end
+          </pre>
+          <p class="diagram-caption">Issue transition — the configurable workflow gates the change; post-functions, automation and events all write directly to the DB and never re-invoke the engine (loop-safe), and a real-time publish pushes the update to anyone viewing the issue.</p>
+
+          <h3>8.3 Comment → mention → notify → watchers → webhook → live update</h3>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as Author (SPA)
+    participant C as /api/issues/:id/comments
+    participant DB as PostgreSQL
+    participant N as notifications
+    participant EV as events to webhooks
+    participant RT as realtime /ws
+
+    U->>C: POST comment { text with @mentions }
+    C->>DB: INSERT comment; auto-watch author (ON CONFLICT DO NOTHING)
+    C->>C: extractMentions(text)
+    C->>DB: INSERT mentions + notifications (mentioned users)
+    C->>DB: SELECT watchers of issue
+    C->>N: notify each watcher (skip author)
+    C->>DB: runCommentAutomations(issue, text) [non-fatal]
+    C-)EV: emitEvent('comment.created') (fire-and-forget)
+    C-)RT: publish('issue:id', comment created) (fire-and-forget)
+    C-->>U: 201 created comment
+          </pre>
+          <p class="diagram-caption">Comment fan-out — one write triggers mentions, watcher notifications, comment automations, a webhook event, and a real-time broadcast, all dispatched non-fatally after the comment is persisted.</p>
+
+          <h3>8.4 Webhook delivery on an event</h3>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant R as Route handler
+    participant EV as emitEvent
+    participant F as fireWebhooks
+    participant DB as PostgreSQL
+    participant X as Receiver (Slack/Teams/generic)
+
+    R-)EV: emitEvent('issue.status_changed', payload, projectId)
+    EV->>F: fireWebhooks(event, data, projectId)
+    F->>DB: SELECT webhooks (subscribed / * / global)
+    loop each subscribed webhook
+        F->>F: signPayload to HMAC-SHA256
+        loop up to 3 attempts (exp. backoff)
+            F->>X: POST + X-Hub-Signature-256
+            alt 2xx
+                F->>DB: logDelivery(success)
+            else failure
+                F->>DB: logDelivery(failure) on last attempt
+            end
+        end
+    end
+          </pre>
+          <p class="diagram-caption">Webhook delivery — the event bus selects subscribers, signs each payload, retries with exponential backoff, and records every attempt in <code>webhook_logs</code>. All of it is swallowed on error so it can never break the originating request.</p>
+
+          <h3>8.5 Real-time presence &amp; live updates over <code>/ws</code></h3>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant A as Client A (SPA)
+    participant B as Client B (SPA)
+    participant WS as /ws hub (RoomHub)
+    participant R as REST route
+
+    A->>WS: connect /ws?token=JWT
+    WS->>WS: jwt.verify (else close 4401)
+    WS-->>A: { type: connected }
+    A->>WS: { type: join, room: "issue:42" }
+    WS-->>A: presence(users in room)
+    B->>WS: connect + join "issue:42"
+    WS-->>A: presence update (A + B)
+    WS-->>B: presence update (A + B)
+    Note over R: someone edits issue 42 via REST
+    R-)WS: publish("issue:42", { entity, action })
+    WS-->>A: broadcast update
+    WS-->>B: broadcast update
+          </pre>
+          <p class="diagram-caption">Real-time hub — the pure <code>RoomHub</code> manages room membership + presence; REST routes call <code>publish(room, message)</code> to broadcast, a safe no-op when realtime was never initialized (e.g. under test).</p>
+
+          <h3>8.6 Computing a burndown report</h3>
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as User (SPA)
+    participant RP as /api/reports
+    participant DB as PostgreSQL
+
+    U->>RP: GET /reports/burndown?sprintId&amp;unit=points|count
+    RP->>DB: SELECT sprint (start/end dates)
+    RP->>DB: SELECT sprint_scope (committed points snapshot)
+    RP->>DB: SELECT issue_history (status changes in window)
+    RP->>RP: build ideal line + actual remaining per day
+    RP-->>U: { days[], ideal[], remaining[] }
+    U->>U: render SVG chart
+          </pre>
+          <p class="diagram-caption">Burndown — analytics are derived on demand from the committed <code>sprint_scope</code> snapshot and the <code>issue_history</code> audit trail (the same substrate feeds burnup, CFD, cycle-time, velocity and time-in-status). No pre-aggregated tables are maintained.</p>
+        </section>
+
+        <section id="data" class="section">
+          <h2>9. Data architecture</h2>
+          <p>The schema is a single PostgreSQL database of roughly <strong>102 tables</strong>, created and migrated
+            idempotently by <code>initializeDatabase()</code> at startup (guarded by <code>tableExists()</code> /
+            <code>columnExists()</code>, with a lightweight <code>schema_migrations</code> ledger). Tables cluster into
+            domain groups mirroring the capability map.</p>
+          <div class="card-grid">
+            <div class="card">
+              <div class="card-kicker">Identity, access &amp; security</div>
+              <h3>Who, where &amp; what-may</h3>
+              <p><code>users</code>, <code>members</code>, <code>profile</code>, <code>project_members</code>,
+                <code>workspaces</code>, <code>workspace_members</code>, <code>workspace_settings</code>,
+                <code>invitations</code>, <code>oauth_identities</code>, <code>password_reset_tokens</code>,
+                <code>user_sessions</code>, <code>api_tokens</code>, <code>permission_schemes</code>,
+                <code>permission_grants</code>, <code>notification_schemes</code>, <code>notification_rules</code>,
+                <code>security_levels</code>, <code>security_policy</code>, <code>scim_groups</code>,
+                <code>scim_group_members</code>, <code>audit_log</code>, <code>audit_checkpoint</code>,
+                <code>user_audit_log</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Issues &amp; extensions</div>
+              <h3>Work items &amp; enrichment</h3>
+              <p><code>issues</code>, <code>comments</code>, <code>comment_reactions</code>, <code>issue_history</code>,
+                <code>labels</code>, <code>issue_labels</code>, <code>attachments</code>, <code>issue_links</code>,
+                <code>roadmap_dependencies</code>, <code>worklogs</code>, <code>custom_fields</code>,
+                <code>issue_custom_field_values</code>, <code>field_configurations</code>, <code>screen_schemes</code>,
+                <code>screen_scheme_fields</code>, <code>issue_type_schemes</code>, <code>components</code>,
+                <code>issue_components</code>, <code>issue_votes</code>, <code>issue_versions</code>,
+                <code>issue_statuses</code>, <code>issue_priorities</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Agile delivery</div>
+              <h3>Planning &amp; workflow</h3>
+              <p><code>projects</code>, <code>sprints</code>, <code>sprint_scope</code>, <code>sprint_templates</code>,
+                <code>sprint_retros</code>, <code>releases</code>, <code>roadmap_epics</code>,
+                <code>cross_project_boards</code>, <code>workflows</code>, <code>workflow_transitions</code>,
+                <code>board_configs</code>, <code>filters</code>, <code>filter_favorites</code>,
+                <code>project_favorites</code>, <code>list_views</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Analytics &amp; reporting</div>
+              <h3>Insight &amp; targets</h3>
+              <p><code>goals</code>, <code>key_results</code>, <code>sla_policies</code>, <code>member_capacity</code>,
+                <code>team_capacity</code>, <code>shared_dashboards</code>, <code>saved_reports</code>. (Report builder,
+                burndown, CFD and time-in-status read from <code>sprint_scope</code> + <code>issue_history</code>.)</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Collaboration &amp; knowledge</div>
+              <h3>Communication</h3>
+              <p><code>mentions</code>, <code>notifications</code>, <code>notification_preferences</code>,
+                <code>watchers</code>, <code>activity</code>, <code>approval_rules</code>, <code>approvals</code>,
+                <code>wiki_pages</code>, <code>wiki_page_versions</code>, <code>issue_wiki_links</code>,
+                <code>kb_articles</code>, <code>kb_categories</code>. (Real-time rooms are in-memory, not tables.)</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">ITSM &amp; service mgmt</div>
+              <h3>Service desk</h3>
+              <p><code>portal_requests</code>, <code>request_types</code>, <code>queues</code>, <code>incidents</code>,
+                <code>incident_timeline</code>, <code>oncall_schedules</code>, <code>oncall_shifts</code>,
+                <code>inbound_email_settings</code>, <code>inbound_email_log</code>, <code>assets</code>,
+                <code>asset_types</code>, <code>issue_assets</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">DevOps &amp; automation</div>
+              <h3>Integration &amp; rules</h3>
+              <p><code>git_links</code>, <code>ci_builds</code>, <code>deployments</code>,
+                <code>automation_rules</code>, <code>automation_logs</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Platform</div>
+              <h3>Extensibility</h3>
+              <p><code>webhooks</code>, <code>webhook_logs</code>, <code>marketplace_apps</code>,
+                <code>installed_apps</code>, <code>plugin_manifests</code>, <code>schema_migrations</code>.</p>
+            </div>
+          </div>
+          <p>The high-level relationships between the anchor entities:</p>
+          <pre class="mermaid">
+erDiagram
+    WORKSPACES ||--o{ WORKSPACE_MEMBERS : has
+    WORKSPACES ||--o{ PROJECTS : contains
+    MEMBERS ||--o{ WORKSPACE_MEMBERS : joins
+    MEMBERS ||--o{ PROJECT_MEMBERS : joins
+    USERS ||--o| MEMBERS : "is"
+    USERS ||--o{ API_TOKENS : owns
+    USERS ||--o{ USER_SESSIONS : has
+    PROJECTS ||--o{ ISSUES : contains
+    PROJECTS ||--o{ SPRINTS : has
+    PROJECTS ||--o{ RELEASES : has
+    PROJECTS ||--o{ WORKFLOW_TRANSITIONS : configures
+    PROJECTS ||--o{ AUTOMATION_RULES : configures
+    PROJECTS ||--o{ WIKI_PAGES : owns
+    PROJECTS ||--o{ QUEUES : has
+    SPRINTS ||--o{ SPRINT_SCOPE : snapshots
+    ISSUES ||--o{ ISSUES : "parent/sub-task"
+    ISSUES ||--o{ COMMENTS : has
+    ISSUES ||--o{ ISSUE_HISTORY : audits
+    ISSUES ||--o{ WORKLOGS : logs
+    ISSUES ||--o{ ATTACHMENTS : has
+    ISSUES ||--o{ ISSUE_LABELS : tagged
+    ISSUES ||--o{ ISSUE_LINKS : links
+    ISSUES ||--o{ WATCHERS : watched
+    ISSUES ||--o{ ISSUE_VOTES : voted
+    INCIDENTS ||--o{ INCIDENT_TIMELINE : records
+    WEBHOOKS ||--o{ WEBHOOK_LOGS : records
+    AUTOMATION_RULES ||--o{ AUTOMATION_LOGS : records
+    AUDIT_LOG ||--o| AUDIT_CHECKPOINT : "hash-chained by"
+          </pre>
+          <p class="diagram-caption">Anchor entities — a representative slice; the complete ER model is in the <a href="lld.html#data-model">LLD</a>.</p>
+          <p>Referential integrity uses foreign keys: work-item children cascade on delete
+            (<code>ON DELETE CASCADE</code> for labels, links, worklogs, attachments, custom-field values, votes,
+            sub-tasks), while historical references (e.g. <code>activity.issue_id</code>) use
+            <code>ON DELETE SET NULL</code> to preserve the record. Route SQL uses <code>?</code> placeholders that
+            <code>convertPlaceholders()</code> rewrites to PostgreSQL <code>$1,$2,…</code>, and the <code>run()</code>
+            wrapper auto-appends <code>RETURNING id</code> on inserts.</p>
+        </section>
+
+        <section id="nfr" class="section">
+          <h2>10. Cross-cutting concerns</h2>
+          <div class="table-wrap">
+            <table class="wide">
+              <thead><tr><th>Concern</th><th>Approach</th></tr></thead>
+              <tbody>
+                <tr><td>Authentication</td><td>Stateless Bearer JWT with configurable expiry (HTTP + WebSocket); optional TOTP MFA gate before token issue; hashed, scoped API tokens for machine access; config-gated OAuth/OIDC/SAML SSO and SCIM 2.0 provisioning.</td></tr>
+                <tr><td>Authorization</td><td>Two-tier ranked RBAC (workspace + project) with Owner/Admin bypass and a shared project-access resolver (<code>requireProjectRead</code>/<code>requireProjectWrite</code>), layered by permission / notification / issue-security schemes; uniform <code>protect</code> chain on every protected router.</td></tr>
+                <tr><td>Transport security</td><td>CSP + hardening headers, strict CORS allow-list, IP allow-listing, general + auth-scoped rate limiting, brute-force login lockout, and fail-fast validation that refuses to boot in production with a missing/weak secret.</td></tr>
+                <tr><td>Multi-tenancy</td><td>Workspace context resolved per request (<code>resolveWorkspace → req.workspaceId</code>); tenant-scoped analytics share one accessibility rule (<code>loadAccessibleProjectIds</code>) to prevent cross-tenant reads.</td></tr>
+                <tr><td>Scalability / connections</td><td>A single shared <code>pg.Pool</code> (<code>max: 10</code>, 30s idle, 5s connect) behind a stateless REST API scales horizontally; the in-memory realtime hub pins the process to a single instance unless a shared broker is added.</td></tr>
+                <tr><td>Portability</td><td>A SQLite→PostgreSQL compatibility layer (<code>convertPlaceholders()</code>; <code>run()</code> auto-<code>RETURNING id</code>) keeps route code database-agnostic. Attachment storage abstracts local disk vs S3 behind a backend selector.</td></tr>
+                <tr><td>Schema evolution</td><td>Idempotent startup migrations gated by <code>columnExists()</code> / <code>tableExists()</code> plus a <code>schema_migrations</code> ledger; legacy CHECK constraints widened/dropped in place as configuration moved to the route layer.</td></tr>
+                <tr><td>Observability</td><td>Correlation-id request/response logging (<code>requestLogger</code>) and a level-gated structured <code>logger</code>; liveness (<code>/api/health</code>) and readiness (<code>/api/ready</code>) probes.</td></tr>
+                <tr><td>Auditability</td><td>Per-issue history plus a tamper-evident, SHA-256 hash-chained <code>audit_log</code> with a verifiable checkpoint and retention-based purge.</td></tr>
+                <tr><td>Error handling</td><td>All async handlers wrapped in <code>asyncHandler</code>; a shared <code>validate</code> middleware guards input; a terminal <code>errorHandler</code> returns a generic 500 without leaking internals; 401/403 surface as client Snackbars.</td></tr>
+                <tr><td>Resilience of side effects</td><td>Automation, events/webhooks, notifications, real-time publish and email are dispatched non-fatally (<code>.catch(() =&gt; {})</code>); webhooks retry with exponential backoff (up to 3 attempts) and log every delivery; automation &amp; workflow post-functions write directly to the DB to stay loop-safe.</td></tr>
+                <tr><td>Security (crypto)</td><td>PBKDF2 password hashing with per-user salt + timing-safe compare and configurable password policy; SHA-256-hashed API tokens; HMAC-SHA256 webhook signatures verified over raw request bytes; RFC-6238 TOTP; JQL search whitelists fields and binds all values; secrets never returned in GETs; CI secret-scanning (in-repo + gitleaks) + npm audit.</td></tr>
+                <tr><td>Extensibility</td><td>Outbound webhooks + central event bus, a token-authenticated public REST API, a served OpenAPI 3.0 spec (<code>/api/openapi.json</code>, <code>/api/docs</code>), and a plugin/app marketplace + registry.</td></tr>
+                <tr><td>Testing</td><td>170+ Vitest test files: frontend component tests (jsdom), backend integration tests against real PostgreSQL with isolated per-suite schemas, and unit tests with a mocked <code>db.js</code> (including RFC test-vector checks for TOTP and hash-chain verification for the audit log).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="deploy" class="section">
+          <h2>11. Deployment view</h2>
+          <p>Two deployment paths ship in-repo. <strong>Development / demo</strong> (<code>deploy.sh</code>) runs both
+            processes via <code>npm run dev</code>: Vite (<code>:5173</code>) proxies <code>/api/*</code> to the Express
+            API (<code>:4000</code>), which connects to a Dockerized or local PostgreSQL 16.
+            <strong>Production</strong> (<code>deploy.prod.sh</code>) builds the SPA to <code>dist/</code>, serves it via
+            <strong>nginx</strong>, and runs the stateless API — which also hosts the <code>/ws</code> realtime hub —
+            under <strong>PM2</strong> (<code>ecosystem.config.cjs</code>) or a <strong>systemd</strong> unit. Because the
+            realtime rooms are in-memory, the API runs as a single fork instance unless a shared broker is introduced.
+            nginx reverse-proxies <code>/api/*</code> (buffering off for SSE) and upgrades <code>/ws</code> to the API,
+            and serves fingerprinted assets with a long cache.</p>
+          <pre class="mermaid">
+flowchart TB
+    subgraph dev["Development / demo (deploy.sh -&gt; npm run dev)"]
+      direction LR
+      db1([Browser]) --> vite["Vite dev :5173"]
+      vite -->|"/api/* proxy"| exp["Express API :4000 (nodemon) + /ws"]
+      exp -->|pg pool| pgd[("PostgreSQL 16")]
+    end
+
+    subgraph prod["Production (deploy.prod.sh)"]
+      direction TB
+      pb([Browser]) -->|":80/:443"| nginx["nginx"]
+      nginx -->|"/ and /assets/"| dist["dist/ (built SPA, immutable cache)"]
+      nginx -->|"/api/* (buffering off -&gt; SSE)"| api["Express API 127.0.0.1:4000"]
+      nginx -->|"/ws (upgrade)"| api
+      api -->|"pg pool"| pg[("PostgreSQL :5432")]
+      api -.->|email| smtp["SMTP relay"]
+      api -.->|attachments| s3["S3 storage (opt)"]
+      pm["Process manager<br/>PM2 (single fork) or systemd"] -.->|supervises| api
+    end
+          </pre>
+          <p class="diagram-caption">Two topologies — dev proxies through Vite; prod terminates at nginx (static + reverse proxy + WebSocket upgrade) with the API supervised by PM2 or systemd. The API is otherwise stateless; only the in-memory realtime hub pins it to one instance.</p>
+
+          <p>Releases are automated and CI-gated. A push triggers the <strong>CI</strong> workflow (lint, Vitest against
+            an ephemeral Postgres service, Vite build) and a parallel <strong>Security Scan</strong> (npm audit +
+            in-repo secret scan + gitleaks). Only after CI completes successfully on <code>main</code> does the
+            <strong>Deploy</strong> workflow fire (via <code>workflow_run</code>), SSH into the server, and run
+            <code>deploy.prod.sh</code> — which fast-forwards to <code>origin/main</code>, builds, reloads the API and
+            nginx, and health-checks <code>/api/health</code>. Both the workflow and the deploy script post
+            <strong>Slack notifications</strong> on success/failure when a webhook is configured.</p>
+          <pre class="mermaid">
+flowchart LR
+    dev([Developer]) -->|push / PR| gh["GitHub"]
+    gh --> ci["CI workflow<br/>lint · Vitest (+ pg service) · build"]
+    gh --> sec["Security Scan<br/>npm audit · secret scan · gitleaks"]
+    ci -->|"success on main<br/>(workflow_run)"| dep["Deploy workflow<br/>(environment: production)"]
+    dep -->|"SSH appleboy/ssh-action"| srv["Server"]
+    srv --> script["deploy.prod.sh<br/>fetch to build to PM2/systemd reload to nginx reload"]
+    script --> health{"/api/health ok?"}
+    health -->|yes| live["Live at origin/main"]
+    health -->|no| rollnote["fail + logs"]
+    dep -.->|"always"| slack["Slack notify (success/failure)"]
+    script -.-> slack
+          </pre>
+          <p class="diagram-caption">CI-gated auto-deploy — deploys only fire on green CI on <code>main</code>; a manual <code>workflow_dispatch</code> is also available. A concurrency group prevents overlapping deploys, and Slack is notified either way.</p>
+          <div class="note">
+            <b>Config-gated integrations stay dormant by default</b>
+            OAuth/OIDC/SAML SSO, SCIM, S3 storage, inbound-email, and Slack notifications are all activated only when
+            their environment variables are present. Unset, they respond 501 / fall back to local behavior / no-op — so
+            dev, CI and single-tenant installs run unchanged. Production additionally fails fast on a missing or weak
+            <code>JWT_SECRET</code>.
+          </div>
+        </section>
+
+        <footer class="doc-footer">
+          <span>ECM JIRA Clone — High-Level Design · updated 2026-07-20</span>
+          <span><a href="lld.html">Continue to the Low-Level Design →</a></span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/mermaid.min.js"></script>
+  <script>
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark'
+      || (document.documentElement.getAttribute('data-theme') !== 'light'
+          && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
+  </script>
+  <script>
+    (function () {
+      const links = Array.from(document.querySelectorAll('.side-nav a[href^="#"]'));
+      const map = new Map();
+      links.forEach((l) => { const id = l.getAttribute('href').slice(1); const el = document.getElementById(id); if (el) map.set(el, l); });
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            links.forEach((l) => l.classList.remove('active'));
+            const a = map.get(e.target); if (a) a.classList.add('active');
+          }
+        });
+      }, { rootMargin: '-15% 0px -75% 0px', threshold: 0 });
+      map.forEach((_l, el) => obs.observe(el));
+      document.querySelectorAll('.side-nav a[href^="#"]').forEach((a) =>
+        a.addEventListener('click', () => document.querySelector('.side-nav').classList.remove('open')));
+    })();
+  </script>
+</body>
+</html>

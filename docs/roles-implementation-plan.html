@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roles Implementation Plan — ECM JIRA Clone</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1c2333;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-2: #3fb950;
+      --accent-3: #d2a8ff;
+      --accent-4: #f78166;
+      --accent-5: #ffa657;
+      --red: #f85149;
+      --yellow: #e3b341;
+      --green: #3fb950;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 0;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #1a1f35 0%, #0d1117 50%, #0a1628 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 60px 40px;
+      text-align: center;
+    }
+
+    .hero h1 {
+      font-size: 2.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent-3));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .hero .badge {
+      display: inline-block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 6px 16px;
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-top: 20px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 24px;
+    }
+
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 32px;
+      margin-bottom: 48px;
+    }
+
+    .toc h2 {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 16px;
+    }
+
+    .toc ol {
+      columns: 2;
+      column-gap: 40px;
+      padding-left: 20px;
+    }
+
+    .toc li {
+      margin-bottom: 8px;
+    }
+
+    .toc a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+
+    .toc a:hover { text-decoration: underline; }
+
+    section {
+      margin-bottom: 56px;
+    }
+
+    h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border);
+      color: var(--text);
+    }
+
+    h3 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin: 28px 0 12px;
+      color: var(--accent-3);
+    }
+
+    h4 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 20px 0 8px;
+      color: var(--accent-5);
+    }
+
+    p, li {
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    p { margin-bottom: 12px; }
+
+    ul, ol {
+      padding-left: 24px;
+      margin-bottom: 16px;
+    }
+
+    li { margin-bottom: 6px; }
+
+    /* Status cards */
+    .status-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 20px 0;
+    }
+
+    .status-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .status-card.exists {
+      border-left: 4px solid var(--green);
+    }
+
+    .status-card.missing {
+      border-left: 4px solid var(--red);
+    }
+
+    .status-card h4 {
+      margin: 0 0 10px;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .status-card ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .status-card li {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .label {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .label-green { background: rgba(63,185,80,0.15); color: var(--green); }
+    .label-red { background: rgba(248,81,73,0.15); color: var(--red); }
+
+    /* Hierarchy diagram */
+    .diagram-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 32px;
+      margin: 20px 0;
+      overflow-x: auto;
+    }
+
+    .diagram-box pre {
+      font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+      font-size: 0.88rem;
+      color: var(--accent);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    /* Tables */
+    .table-wrapper {
+      overflow-x: auto;
+      margin: 16px 0 24px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    thead {
+      background: var(--surface-2);
+    }
+
+    th {
+      text-align: left;
+      padding: 12px 16px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 1px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tbody tr:hover {
+      background: rgba(88,166,255,0.04);
+    }
+
+    .check { color: var(--green); font-weight: 700; }
+    .cross { color: var(--red); font-weight: 700; }
+    .dash { color: var(--text-muted); }
+
+    /* Comparison cards */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin: 20px 0;
+    }
+
+    .compare-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      position: relative;
+    }
+
+    .compare-card.recommended {
+      border-color: var(--accent);
+      box-shadow: 0 0 20px rgba(88,166,255,0.1);
+    }
+
+    .compare-card.recommended::after {
+      content: 'RECOMMENDED';
+      position: absolute;
+      top: -10px;
+      right: 16px;
+      background: var(--accent);
+      color: var(--bg);
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 3px 10px;
+      border-radius: 4px;
+    }
+
+    .compare-card h4 {
+      margin: 0 0 6px;
+      color: var(--text);
+    }
+
+    .compare-card .subtitle {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .compare-card .props {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .compare-card .props li {
+      font-size: 0.83rem;
+      padding: 4px 0;
+      color: var(--text-muted);
+    }
+
+    .compare-card .props li::before {
+      margin-right: 6px;
+    }
+
+    .pro::before { content: '+'; color: var(--green); font-weight: 700; }
+    .con::before { content: '-'; color: var(--red); font-weight: 700; }
+
+    /* Code blocks */
+    .code-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin: 16px 0;
+      overflow-x: auto;
+    }
+
+    .code-block pre {
+      font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .code-block .comment { color: var(--text-muted); }
+    .code-block .keyword { color: var(--accent-3); }
+    .code-block .string { color: var(--accent-2); }
+    .code-block .fn { color: var(--accent); }
+    .code-block .arrow { color: var(--accent-5); }
+
+    /* Hide/Disable table */
+    .split-table {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 16px 0;
+    }
+
+    .split-col {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .split-col h4 {
+      margin: 0 0 12px;
+    }
+
+    .split-col ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .split-col li {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    /* Edge cases */
+    .edge-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 16px 0;
+    }
+
+    .edge-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+
+    .edge-card .question {
+      font-weight: 600;
+      color: var(--accent-5);
+      margin-bottom: 8px;
+      font-size: 0.92rem;
+    }
+
+    .edge-card .answer {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* Phase timeline */
+    .timeline {
+      position: relative;
+      margin: 24px 0;
+      padding-left: 32px;
+    }
+
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 12px;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      background: var(--border);
+    }
+
+    .phase {
+      position: relative;
+      margin-bottom: 32px;
+    }
+
+    .phase::before {
+      content: '';
+      position: absolute;
+      left: -24px;
+      top: 8px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: var(--bg);
+    }
+
+    .phase.phase-2::before { border-color: var(--accent-3); }
+    .phase.phase-3::before { border-color: var(--accent-2); }
+
+    .phase-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .phase-header h3 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .phase-header .phase-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 3px 10px;
+      border-radius: 4px;
+    }
+
+    .phase-1 .phase-badge { background: rgba(88,166,255,0.15); color: var(--accent); }
+    .phase-2 .phase-badge { background: rgba(210,168,255,0.15); color: var(--accent-3); }
+    .phase-3 .phase-badge { background: rgba(63,185,80,0.15); color: var(--accent-2); }
+
+    .phase-items {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+
+    .phase-items li {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    .phase-items code {
+      background: var(--surface-2);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      color: var(--accent);
+    }
+
+    /* JIRA comparison */
+    .jira-compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 16px 0;
+    }
+
+    .jira-col {
+      padding: 24px;
+    }
+
+    .jira-col:first-child {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+    }
+
+    .jira-col:last-child {
+      background: var(--surface-2);
+    }
+
+    .jira-col h4 {
+      margin: 0 0 14px;
+    }
+
+    .jira-col li {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 40px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 768px) {
+      .hero h1 { font-size: 2rem; }
+      .status-grid, .compare-grid, .split-table, .edge-grid, .jira-compare { grid-template-columns: 1fr; }
+      .toc ol { columns: 1; }
+      .hero { padding: 40px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hero -->
+  <header class="hero">
+    <h1>Roles &amp; Permissions Plan</h1>
+    <p>A comprehensive implementation plan for role-based access control (RBAC) in the ECM JIRA Clone project.</p>
+    <span class="badge">ECM JIRA Clone &mdash; March 2026</span>
+  </header>
+
+  <div class="container">
+
+    <!-- Table of Contents -->
+    <nav class="toc">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="#current-state">Current State Analysis</a></li>
+        <li><a href="#role-hierarchy">Role Hierarchy</a></li>
+        <li><a href="#permissions-matrix">Permissions Matrix</a></li>
+        <li><a href="#backend-approach">Backend Approach</a></li>
+        <li><a href="#middleware-design">Middleware Design</a></li>
+        <li><a href="#frontend-approach">Frontend Approach</a></li>
+        <li><a href="#ui-gating">UI Gating Strategy</a></li>
+        <li><a href="#edge-cases">Edge Cases</a></li>
+        <li><a href="#implementation-phases">Implementation Phases</a></li>
+        <li><a href="#jira-comparison">vs Real JIRA</a></li>
+      </ol>
+    </nav>
+
+    <!-- Section 1: Current State -->
+    <section id="current-state">
+      <h2>1. Current State Analysis</h2>
+      <p>The database schema already supports roles, but there is <strong>zero authorization enforcement</strong> anywhere in the stack. Every authenticated user has full access to every operation.</p>
+
+      <div class="status-grid">
+        <div class="status-card exists">
+          <span class="label label-green">Exists</span>
+          <h4>What's Already Built</h4>
+          <ul>
+            <li><code>members.role</code> column &mdash; Admin / Member / Viewer</li>
+            <li><code>project_members.role</code> column &mdash; Admin / Member / Viewer</li>
+            <li>UI dropdowns to assign roles on Teams page</li>
+            <li>JWT-based authentication with <code>authGuard</code></li>
+            <li>Project creator auto-added as project Admin</li>
+          </ul>
+        </div>
+        <div class="status-card missing">
+          <span class="label label-red">Missing</span>
+          <h4>What Needs to Be Built</h4>
+          <ul>
+            <li>No middleware checks roles on any API route</li>
+            <li>JWT payload has no role information</li>
+            <li>No UI elements hidden or disabled by role</li>
+            <li>No resource ownership validation</li>
+            <li>No <code>is_owner</code> concept in the schema</li>
+            <li>No index on <code>members.email</code> for fast lookups</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Role Hierarchy -->
+    <section id="role-hierarchy">
+      <h2>2. Role Hierarchy</h2>
+      <p>A <strong>two-tier model</strong> with workspace-level roles setting a ceiling and project-level roles providing granularity. This mirrors how real teams operate.</p>
+
+      <div class="diagram-box">
+<pre>
+WORKSPACE LEVEL                    PROJECT LEVEL
+===========================        ============================
+
+  ┌────────────┐                    ┌────────────────┐
+  │   Owner    │ ─────────────────► │  Admin (all)   │  implicit
+  └────────────┘                    └────────────────┘
+
+  ┌────────────┐                    ┌────────────────┐
+  │   Admin    │ ─────────────────► │  Admin (all)   │  implicit
+  └────────────┘                    └────────────────┘
+
+  ┌────────────┐      assigned      ┌────────────────┐
+  │            │ ──────────────────► │  Project Lead  │
+  │   Member   │ ──────────────────► │  Admin         │  can be
+  │            │ ──────────────────► │  Member        │  elevated
+  │            │ ──────────────────► │  Viewer        │
+  └────────────┘                    └────────────────┘
+
+  ┌────────────┐                    ┌────────────────┐
+  │   Viewer   │ ─────────────────► │  Viewer only   │  ceiling
+  └────────────┘                    └────────────────┘
+</pre>
+      </div>
+
+      <h3>Key Rules</h3>
+      <ul>
+        <li><strong>Workspace Admin / Owner</strong> = implicit Admin on all projects (bypass project-level checks)</li>
+        <li><strong>Workspace Member</strong> can hold any project-level role (Lead, Admin, Member, Viewer)</li>
+        <li><strong>Workspace Viewer</strong> is capped at project Viewer &mdash; read-only everywhere</li>
+        <li>Exactly <strong>one Owner</strong> per workspace (the creator) &mdash; cannot be removed, can transfer ownership</li>
+        <li><strong>Effective role</strong> = max(workspace capability, project capability), capped by workspace ceiling</li>
+      </ul>
+    </section>
+
+    <!-- Section 3: Permissions Matrix -->
+    <section id="permissions-matrix">
+      <h2>3. Permissions Matrix</h2>
+
+      <h3>Workspace-Level Actions</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Owner</th>
+              <th>Admin</th>
+              <th>Member</th>
+              <th>Viewer</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>View dashboard / reports</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+            <tr><td>View members list</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+            <tr><td>Create project</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td></tr>
+            <tr><td>Delete any project</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Invite / remove members</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Change workspace member roles</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Promote / demote Admins</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Transfer ownership</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Delete workspace</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Project-Level Actions</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Lead</th>
+              <th>Proj Admin</th>
+              <th>Proj Member</th>
+              <th>Proj Viewer</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>View board / backlog / reports</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td></tr>
+            <tr><td>Create issue</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td></tr>
+            <tr><td>Edit any issue</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Edit own / assigned issue</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td></tr>
+            <tr><td>Delete issue</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Transition issue status (drag)</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td></tr>
+            <tr><td>Assign / reassign issues</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td>Self only</td><td class="cross">&times;</td></tr>
+            <tr><td>Create sprint</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Start / complete sprint</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Delete sprint</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Add comment</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td></tr>
+            <tr><td>Delete own comment</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td></tr>
+            <tr><td>Delete any comment</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Add / remove project members</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Edit project settings</td><td class="check">&#10003;</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Delete project</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+            <tr><td>Change project lead</td><td class="check">&#10003;</td><td class="cross">&times;</td><td class="cross">&times;</td><td class="cross">&times;</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Personal / Cross-Cutting Actions</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Action</th><th>Any Authenticated User</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Edit own profile</td><td class="check">&#10003;</td></tr>
+            <tr><td>Change own password</td><td class="check">&#10003;</td></tr>
+            <tr><td>Create / edit / delete own filters</td><td class="check">&#10003;</td></tr>
+            <tr><td>View activity feed (scoped to accessible projects)</td><td class="check">&#10003;</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 4: Backend Approach -->
+    <section id="backend-approach">
+      <h2>4. Backend Approach</h2>
+      <p>Three approaches were evaluated for implementing role checks on the Express backend.</p>
+
+      <div class="compare-grid">
+        <div class="compare-card">
+          <h4>A: JWT-Embedded Roles</h4>
+          <p class="subtitle">Bake role into the JWT token at login</p>
+          <ul class="props">
+            <li class="pro">No DB hit for workspace role checks</li>
+            <li class="pro">Simple to reason about</li>
+            <li class="con">Stale for up to 30 days (remember-me tokens!)</li>
+            <li class="con">Needs token refresh flow for role changes</li>
+            <li class="con">Project roles still require DB lookup</li>
+          </ul>
+        </div>
+        <div class="compare-card recommended">
+          <h4>B: DB-Lookup Middleware</h4>
+          <p class="subtitle">Query DB on each authenticated request</p>
+          <ul class="props">
+            <li class="pro">Always accurate &mdash; zero staleness</li>
+            <li class="pro">Simplest mental model &amp; code</li>
+            <li class="pro">Consistent pattern for all role types</li>
+            <li class="pro">No cache invalidation bugs</li>
+            <li class="con">1 extra SELECT per request (sub-ms with index)</li>
+          </ul>
+        </div>
+        <div class="compare-card">
+          <h4>C: Hybrid Cache</h4>
+          <p class="subtitle">DB lookup + 60s in-memory cache</p>
+          <ul class="props">
+            <li class="pro">Fewer DB reads under load</li>
+            <li class="pro">Max 60s staleness (acceptable?)</li>
+            <li class="con">Cache invalidation is error-prone</li>
+            <li class="con">Not horizontally scalable</li>
+            <li class="con">Harder to test</li>
+          </ul>
+        </div>
+      </div>
+
+      <p><strong>Verdict:</strong> Approach B wins. SQLite indexed lookups are sub-millisecond. The simplicity of always querying the source of truth eliminates an entire class of bugs (stale roles, cache misses, invalidation races). No token refresh flows. No cache layers. Just one clean query per request.</p>
+    </section>
+
+    <!-- Section 5: Middleware Design -->
+    <section id="middleware-design">
+      <h2>5. Middleware Design</h2>
+      <p>Four middleware layers compose the authorization pipeline.</p>
+
+      <div class="code-block">
+<pre><span class="comment">// Pipeline: request flows through these in order</span>
+
+<span class="fn">authGuard</span>          <span class="arrow">&rarr;</span> Verifies JWT, sets <span class="string">req.user = { id, email }</span>
+<span class="fn">loadUserRoles</span>      <span class="arrow">&rarr;</span> Queries <span class="string">members</span> table, adds <span class="string">workspaceRole</span> + <span class="string">memberId</span>
+<span class="fn">requireRole</span>(...)   <span class="arrow">&rarr;</span> Checks workspaceRole against allowed roles <span class="arrow">&rarr;</span> <span class="keyword">403</span>
+<span class="fn">loadProjectRole</span>    <span class="arrow">&rarr;</span> Queries <span class="string">project_members</span>, adds <span class="string">projectRole</span>
+<span class="fn">requireProjectRole</span> <span class="arrow">&rarr;</span> Checks projectRole (workspace Admin bypasses) <span class="arrow">&rarr;</span> <span class="keyword">403</span></pre>
+      </div>
+
+      <h3>Middleware Pseudocode</h3>
+      <div class="code-block">
+<pre><span class="comment">// loadUserRoles &mdash; runs after authGuard on all protected routes</span>
+<span class="keyword">async function</span> <span class="fn">loadUserRoles</span>(req, res, next) {
+  member = DB.get(<span class="string">"SELECT id, role FROM members WHERE LOWER(email) = LOWER(?)"</span>, req.user.email)
+  req.user.memberId      = member?.id   || <span class="keyword">null</span>
+  req.user.workspaceRole = member?.role  || <span class="string">'Viewer'</span>
+  next()
+}
+
+<span class="comment">// requireRole &mdash; factory for workspace-level checks</span>
+<span class="keyword">function</span> <span class="fn">requireRole</span>(...allowedRoles) {
+  <span class="keyword">return</span> (req, res, next) <span class="arrow">=&gt;</span> {
+    <span class="keyword">if</span> (!allowedRoles.includes(req.user.workspaceRole))
+      <span class="keyword">return</span> res.status(<span class="keyword">403</span>).json({ error: <span class="string">'Insufficient permissions'</span> })
+    next()
+  }
+}
+
+<span class="comment">// loadProjectRole &mdash; for project-scoped routes</span>
+<span class="keyword">async function</span> <span class="fn">loadProjectRole</span>(req, res, next) {
+  projectId = req.params.id || req.body.projectId
+  row = DB.get(<span class="string">"SELECT role FROM project_members WHERE project_id = ? AND member_id = ?"</span>,
+               projectId, req.user.memberId)
+  req.user.projectRole = row?.role || <span class="keyword">null</span>
+  next()
+}
+
+<span class="comment">// requireProjectRole &mdash; workspace Admin always bypasses</span>
+<span class="keyword">function</span> <span class="fn">requireProjectRole</span>(...allowedRoles) {
+  <span class="keyword">return</span> (req, res, next) <span class="arrow">=&gt;</span> {
+    <span class="keyword">if</span> (req.user.workspaceRole === <span class="string">'Admin'</span>) <span class="keyword">return</span> next()
+    <span class="keyword">if</span> (!req.user.projectRole || !allowedRoles.includes(req.user.projectRole))
+      <span class="keyword">return</span> res.status(<span class="keyword">403</span>).json({ error: <span class="string">'Insufficient project permissions'</span> })
+    next()
+  }
+}</pre>
+      </div>
+
+      <h3>Route Usage Examples</h3>
+      <div class="code-block">
+<pre><span class="comment">// Workspace Admin only</span>
+router.post(<span class="string">'/api/members'</span>,       authGuard, loadUserRoles, <span class="fn">requireRole</span>(<span class="string">'Admin'</span>), handler)
+
+<span class="comment">// Member or Admin</span>
+router.post(<span class="string">'/api/issues'</span>,        authGuard, loadUserRoles, <span class="fn">requireRole</span>(<span class="string">'Member'</span>, <span class="string">'Admin'</span>), handler)
+
+<span class="comment">// Project Admin (with workspace Admin bypass)</span>
+router.delete(<span class="string">'/api/projects/:id'</span>, authGuard, loadUserRoles, loadProjectRole, <span class="fn">requireProjectRole</span>(<span class="string">'Admin'</span>), handler)</pre>
+      </div>
+
+      <h3>Required Schema Changes</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>Change</th><th>Details</th></tr></thead>
+          <tbody>
+            <tr><td><code>CREATE INDEX</code> on <code>members.email</code></td><td>Critical for <code>loadUserRoles</code> performance (runs every request)</td></tr>
+            <tr><td>Add <code>is_owner</code> column to <code>members</code></td><td>Boolean flag distinguishing Owner from Admin</td></tr>
+            <tr><td>Migrate <code>projects.lead</code></td><td>Change from name string to <code>member_id</code> foreign key</td></tr>
+            <tr><td>Add <code>GET /api/auth/me</code> endpoint</td><td>Returns current user + workspace role + project roles (for frontend)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 6: Frontend Approach -->
+    <section id="frontend-approach">
+      <h2>6. Frontend Approach</h2>
+
+      <h3>usePermissions() Hook</h3>
+      <p>The primary pattern &mdash; matches the existing hooks-based architecture (<code>useAuth()</code>, <code>useMembers()</code>, <code>useSprints()</code>, etc.).</p>
+
+      <div class="code-block">
+<pre><span class="comment">// src/hooks/usePermissions.js</span>
+<span class="keyword">const</span> { canCreateIssue, canDeleteIssue, canManageSprints, canInviteMembers } = <span class="fn">usePermissions</span>(projectId)
+
+<span class="comment">// Returns capability booleans, not raw roles</span>
+<span class="comment">// Resolves effective role from workspace + project context</span>
+<span class="comment">// Consumes AuthContext + MemberContext internally</span></pre>
+      </div>
+
+      <h3>UI Gating Patterns</h3>
+      <div class="compare-grid">
+        <div class="compare-card recommended">
+          <h4>Hook-Based (Primary)</h4>
+          <p class="subtitle"><code>usePermissions(projectId)</code></p>
+          <ul class="props">
+            <li class="pro">Most flexible &mdash; works everywhere</li>
+            <li class="pro">Matches existing codebase patterns</li>
+            <li class="pro">Works in event handlers, not just JSX</li>
+            <li class="con">Less visually obvious in templates</li>
+          </ul>
+        </div>
+        <div class="compare-card">
+          <h4>Wrapper Component</h4>
+          <p class="subtitle"><code>&lt;RequireRole role="Admin"&gt;</code></p>
+          <ul class="props">
+            <li class="pro">Declarative &amp; readable in JSX</li>
+            <li class="pro">Easy to spot in code reviews</li>
+            <li class="con">Adds wrapper nesting</li>
+            <li class="con">Cannot gate non-UI logic</li>
+          </ul>
+        </div>
+        <div class="compare-card">
+          <h4>HOC Pattern</h4>
+          <p class="subtitle"><code>withPermission(Comp, 'admin')</code></p>
+          <ul class="props">
+            <li class="pro">Good for full-page gating</li>
+            <li class="con">Out of fashion with React 19</li>
+            <li class="con">Not used anywhere in codebase</li>
+            <li class="con">Less composable than hooks</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Context Enhancement</h3>
+      <p>Extend <code>MemberContext</code> to derive <code>currentMember</code> (including workspace role) by matching <code>authUser.email</code> against the members list. Add a <code>GET /api/auth/me</code> endpoint to provide role data to the frontend.</p>
+
+      <h3>Permission Denied UX</h3>
+      <ul>
+        <li><strong>Hidden actions:</strong> No message needed &mdash; users don't see what they can't do</li>
+        <li><strong>Disabled controls:</strong> MUI <code>Tooltip</code> on disabled buttons: <em>"Only project admins can modify settings"</em></li>
+        <li><strong>Page-level blocks:</strong> Redirect + Snackbar toast, not a scary 403 page</li>
+        <li><strong>Role indicator:</strong> Small <code>Chip</code> in the user dropdown menu &mdash; subtle, not in-your-face</li>
+      </ul>
+    </section>
+
+    <!-- Section 7: UI Gating Strategy -->
+    <section id="ui-gating">
+      <h2>7. UI Gating Strategy</h2>
+
+      <div class="split-table">
+        <div class="split-col">
+          <h4 style="color: var(--red);">Hide Entirely (for Viewers)</h4>
+          <ul>
+            <li>"Create" button in Topbar</li>
+            <li>"Create Project" button in Sidebar</li>
+            <li>"Invite Member" on Teams page</li>
+            <li>Sprint management controls (create, start, complete, delete)</li>
+            <li>Issue quick-create rows in Backlog</li>
+            <li>"Delete" / "Move to Trash" actions</li>
+            <li>"Add People" and "Remove" in Project Settings</li>
+          </ul>
+        </div>
+        <div class="split-col">
+          <h4 style="color: var(--yellow);">Disable / Grey Out (for Members lacking Admin)</h4>
+          <ul>
+            <li>Project Settings "Save" / "Discard" buttons</li>
+            <li>"Add / Remove member" controls in project settings</li>
+            <li>Workflow editor save action</li>
+            <li>Issue drag-and-drop on Board (disabled for Viewers)</li>
+            <li>Issue field editing on detail pages (read-only for Viewers)</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Page-Level Access</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Page</th><th>Viewer</th><th>Member</th><th>Admin</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Dashboard</td><td>Full access</td><td>Full access</td><td>Full access</td></tr>
+            <tr><td>Board</td><td>Read-only (no drag)</td><td>Full access</td><td>Full access</td></tr>
+            <tr><td>Backlog</td><td>Read-only (no sprint mgmt)</td><td>Full (limited sprint mgmt)</td><td>Full access</td></tr>
+            <tr><td>Reports / Roadmap</td><td>Full access</td><td>Full access</td><td>Full access</td></tr>
+            <tr><td>Teams</td><td>View list only</td><td>View list only</td><td>Full (invite / manage)</td></tr>
+            <tr><td>Project Settings</td><td>Hidden or read-only</td><td>View details only</td><td>Full access</td></tr>
+            <tr><td>Filters / Profile</td><td>Own data</td><td>Own data</td><td>Own data</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 8: Edge Cases -->
+    <section id="edge-cases">
+      <h2>8. Edge Cases</h2>
+
+      <div class="edge-grid">
+        <div class="edge-card">
+          <div class="question">Can a workspace Viewer be a project Admin?</div>
+          <div class="answer"><strong>No.</strong> Workspace role sets a ceiling. Viewers are read-only everywhere. If they need to contribute, promote them to workspace Member first.</div>
+        </div>
+        <div class="edge-card">
+          <div class="question">What happens when a project lead leaves?</div>
+          <div class="answer"><strong>Block removal</strong> with an error: "Cannot remove [name]. They are lead of [Project]. Reassign the project lead first." This is how real JIRA handles it.</div>
+        </div>
+        <div class="edge-card">
+          <div class="question">Who can change someone else's role?</div>
+          <div class="answer"><strong>Workspace roles:</strong> Owner and Admins. An Admin cannot demote another Admin (only Owner can). <strong>Project roles:</strong> Project Lead and project Admins.</div>
+        </div>
+        <div class="edge-card">
+          <div class="question">Last Admin demotes themselves?</div>
+          <div class="answer">Show a <strong>warning dialog:</strong> "You are the last Admin of this project. Demoting yourself will leave no one able to manage settings." Require confirmation.</div>
+        </div>
+        <div class="edge-card">
+          <div class="question">User with no project_members row?</div>
+          <div class="answer"><strong>No access</strong> to that project. They must be explicitly added. Workspace Admins/Owners bypass this and have implicit access to all projects.</div>
+        </div>
+        <div class="edge-card">
+          <div class="question">Should there be an "Owner" role?</div>
+          <div class="answer"><strong>Yes.</strong> Distinct from Admin: only one per workspace, cannot be removed, can transfer ownership, can demote Admins. Stored as <code>is_owner</code> boolean on the members table.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 9: Implementation Phases -->
+    <section id="implementation-phases">
+      <h2>9. Implementation Phases</h2>
+
+      <div class="timeline">
+        <div class="phase phase-1">
+          <div class="phase-header">
+            <h3>Phase 1: Backend Authorization</h3>
+            <span class="phase-badge">Backend</span>
+          </div>
+          <div class="phase-items">
+            <ul>
+              <li>Add <code>CREATE INDEX</code> on <code>members.email</code> in <code>server/db.js</code></li>
+              <li>Add <code>is_owner</code> column to <code>members</code> table</li>
+              <li>Migrate <code>projects.lead</code> from name string to <code>member_id</code> foreign key</li>
+              <li>Create <code>server/middleware/authorize.js</code> with <code>loadUserRoles</code>, <code>requireRole</code>, <code>loadProjectRole</code>, <code>requireProjectRole</code></li>
+              <li>Apply middleware to routes: sprints, projects, members first (highest risk)</li>
+              <li>Add <code>GET /api/auth/me</code> endpoint returning user + roles</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="phase phase-2">
+          <div class="phase-header">
+            <h3>Phase 2: API + Context Layer</h3>
+            <span class="phase-badge">Integration</span>
+          </div>
+          <div class="phase-items">
+            <ul>
+              <li>Extend <code>MemberContext</code> with <code>currentMember</code> (includes workspace role)</li>
+              <li>Create <code>src/hooks/usePermissions.js</code> hook returning capability booleans</li>
+              <li>Create <code>src/components/auth/RequireRole.jsx</code> wrapper component</li>
+              <li>Handle <code>403</code> responses in <code>src/api/client.js</code> (Snackbar notification)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="phase phase-3">
+          <div class="phase-header">
+            <h3>Phase 3: Frontend Gating</h3>
+            <span class="phase-badge">UI</span>
+          </div>
+          <div class="phase-items">
+            <ul>
+              <li>Gate Topbar "Create" button for Viewers</li>
+              <li>Gate Teams page invite controls for non-Admins</li>
+              <li>Gate Backlog page sprint management</li>
+              <li>Gate Board page drag-and-drop for Viewers</li>
+              <li>Gate Project Settings page admin controls</li>
+              <li>Add role <code>Chip</code> to user dropdown menu</li>
+              <li>Add <code>ProtectedRoute</code> wrapper for page-level access in <code>App.jsx</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 10: vs Real JIRA -->
+    <section id="jira-comparison">
+      <h2>10. vs Real JIRA</h2>
+      <p>This design mirrors JIRA's architecture but is dramatically simpler &mdash; the right trade-off for a clone project.</p>
+
+      <div class="jira-compare">
+        <div class="jira-col">
+          <h4 style="color: var(--accent);">Real Atlassian JIRA</h4>
+          <ul>
+            <li>~30 individual fine-grained permissions</li>
+            <li>Named Permission Schemes (reusable across projects)</li>
+            <li>User Groups (permissions granted to groups)</li>
+            <li>Unlimited custom role names</li>
+            <li>Global permissions + project permissions (2 tiers)</li>
+            <li>Separate scheme editor admin UI</li>
+          </ul>
+        </div>
+        <div class="jira-col">
+          <h4 style="color: var(--accent-2);">ECM JIRA Clone (This Plan)</h4>
+          <ul>
+            <li>4 fixed roles with preset permission sets</li>
+            <li>Direct role &rarr; capability mapping (no schemes)</li>
+            <li>No groups &mdash; direct role assignment per user</li>
+            <li>Fixed: Owner / Admin / Member / Viewer</li>
+            <li>Workspace + Project (2 tiers) &mdash; same structure</li>
+            <li>Role management inline on Teams &amp; Project Settings pages</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer class="footer">
+    ECM JIRA Clone &mdash; Roles Implementation Plan &mdash; Generated March 2026
+  </footer>
+
+</body>
+</html>

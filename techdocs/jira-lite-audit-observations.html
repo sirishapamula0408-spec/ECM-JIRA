@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JIRA Lite — Functional Audit &amp; Observations</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#ffffff; --ink:#172b4d; --muted:#5e6c84; --line:#dfe1e6;
+    --brand:#0052cc; --brand-2:#4c9aff; --ok:#36b37e; --warn:#ff8b00; --bad:#de350b;
+    --chip:#ebecf0; --code:#f4f5f7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1117; --panel:#161b22; --ink:#e6edf3; --muted:#9aa5b1; --line:#30363d;
+      --brand:#4c9aff; --brand-2:#79b8ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+      --chip:#21262d; --code:#0d1117;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.55;font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+  header.doc{background:linear-gradient(135deg,var(--brand),#003d99);color:#fff;border-radius:14px;
+    padding:32px 30px;margin-bottom:28px;box-shadow:0 6px 24px rgba(0,0,0,.15)}
+  header.doc h1{margin:0 0 6px;font-size:28px;letter-spacing:-.3px}
+  header.doc p{margin:2px 0;opacity:.92;font-size:14px}
+  .meta-row{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:13px}
+  .meta-row span{background:rgba(255,255,255,.15);padding:4px 10px;border-radius:20px}
+  h2{font-size:21px;margin:38px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line);
+    scroll-margin-top:16px}
+  h3{font-size:16px;margin:22px 0 8px;color:var(--ink)}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:22px 24px;margin-bottom:20px}
+  p{margin:8px 0}
+  a{color:var(--brand)}
+  code{background:var(--code);border:1px solid var(--line);border-radius:5px;padding:1px 6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px;
+    overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}
+  .scroll{overflow-x:auto}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:var(--chip);font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:rgba(128,128,128,.04)}
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap}
+  .b-ok{background:rgba(54,179,126,.16);color:var(--ok)}
+  .b-warn{background:rgba(255,139,0,.16);color:var(--warn)}
+  .b-bad{background:rgba(222,53,11,.16);color:var(--bad)}
+  .b-new{background:rgba(76,154,255,.16);color:var(--brand-2)}
+  .toc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 24px;margin-bottom:24px}
+  .toc h2{border:0;margin:0 0 10px;font-size:16px}
+  .toc ol{margin:0;padding-left:20px;columns:2;column-gap:36px}
+  .toc li{margin:4px 0}
+  .callout{border-left:4px solid var(--brand);background:rgba(76,154,255,.08);
+    padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .callout.warn{border-color:var(--warn);background:rgba(255,139,0,.08)}
+  .callout.bad{border-color:var(--bad);background:rgba(222,53,11,.08)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+  .stat{background:var(--chip);border-radius:10px;padding:14px 16px;text-align:center}
+  .stat .n{font-size:26px;font-weight:700;color:var(--brand)}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:30px}
+  @media(max-width:640px){.toc ol{columns:1}}
+
+  /* --- shared-shell: top header + left sidebar (added for nav consistency) --- */
+  .toc{display:none}
+  .app-header{position:fixed;top:0;left:0;right:0;height:56px;z-index:50;display:flex;align-items:center;
+    justify-content:space-between;padding:0 18px;background:linear-gradient(135deg,var(--brand),#003d99);
+    color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+  .app-header .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:600;font-size:15px}
+  .app-header .logo{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:7px;
+    background:rgba(255,255,255,.2);font-size:12px;font-weight:700}
+  .app-header .sub{opacity:.8;font-weight:400}
+  .app-header nav{display:flex;gap:4px}
+  .app-header nav a{color:#fff;text-decoration:none;padding:6px 12px;border-radius:6px;font-size:14px;opacity:.85}
+  .app-header nav a:hover{background:rgba(255,255,255,.15);opacity:1}
+  .app-header nav a.active{background:rgba(255,255,255,.24);opacity:1}
+  .menu-toggle{display:none;background:none;border:0;color:#fff;font-size:20px;cursor:pointer;padding:4px 8px}
+  .layout{display:flex;align-items:flex-start;padding-top:56px}
+  .side-nav{position:sticky;top:56px;flex:0 0 268px;max-height:calc(100vh - 56px);overflow-y:auto;
+    padding:20px 16px;background:var(--panel);border-right:1px solid var(--line)}
+  .side-nav .side-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+    margin:0 0 8px;font-weight:700}
+  .side-nav ol{list-style:none;margin:0;padding:0}
+  .side-nav ol li{margin:2px 0}
+  .side-nav ol a{display:block;padding:5px 10px;border-radius:6px;color:var(--ink);text-decoration:none;
+    font-size:13.5px;line-height:1.35}
+  .side-nav ol a:hover{background:var(--chip)}
+  .side-nav ol a.active{background:var(--chip);color:var(--brand);font-weight:600}
+  .side-nav .divider{height:1px;background:var(--line);margin:14px 0}
+  .side-nav .cross-link a{color:var(--brand)}
+  .content{flex:1 1 auto;min-width:0;padding:26px 30px 80px}
+  .content-inner{max-width:1000px;margin:0 auto}
+  section[id]{scroll-margin-top:72px}
+  @media(max-width:900px){
+    .menu-toggle{display:block}
+    .side-nav{position:fixed;left:0;top:56px;bottom:0;z-index:40;transform:translateX(-100%);
+      transition:transform .2s ease;box-shadow:2px 0 14px rgba(0,0,0,.25)}
+    .side-nav.open{transform:none}
+    .content{padding:20px 16px 60px}
+  }
+</style>
+</head>
+<body>
+<header class="app-header">
+  <a class="brand" href="index.html"><span class="logo">EJ</span><span>ECM JIRA Clone <span class="sub">— Technical Design</span></span></a>
+  <div style="display:flex;align-items:center;gap:6px">
+    <button class="menu-toggle" aria-label="Toggle navigation" onclick="document.querySelector('.side-nav').classList.toggle('open')">☰</button>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="hld.html">HLD</a>
+      <a href="lld.html">LLD</a>
+      <a href="jira-lite-audit-observations.html" class="active">Audit</a>
+    </nav>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side-nav">
+    <div class="side-title">Audit Observations</div>
+    <ol>
+      <li><a href="#summary">Executive summary</a></li>
+      <li><a href="#incident">Incident &amp; recovery</a></li>
+      <li><a href="#runstatus">Application run status</a></li>
+      <li><a href="#verify">Functional verification</a></li>
+      <li><a href="#bugs">Bugs found</a></li>
+      <li><a href="#gaps-platform">Gap analysis — platform</a></li>
+      <li><a href="#gaps-reporting">Gap analysis — reporting</a></li>
+      <li><a href="#plan-theme3">Theme-3 reporting plan</a></li>
+      <li><a href="#tickets">JIRA tickets</a></li>
+      <li><a href="#roadmap">Implementation roadmap</a></li>
+      <li><a href="#next">Recommended next steps</a></li>
+    </ol>
+    <div class="divider"></div>
+    <div class="side-title">Documents</div>
+    <ol class="cross-link">
+      <li><a href="hld.html">High-Level Design →</a></li>
+      <li><a href="lld.html">Low-Level Design →</a></li>
+      <li><a href="index.html">Home →</a></li>
+    </ol>
+  </aside>
+
+  <main class="content">
+    <div class="content-inner">
+
+<header class="doc">
+  <h1>JIRA Lite — Functional Audit &amp; Observations</h1>
+  <p>End‑to‑end audit of the ECM JIRA Clone against Atlassian JIRA: recovery incident, live functional verification, gap analysis, reporting plan, and backlog roadmap.</p>
+  <div class="meta-row">
+    <span>Project: <strong>ECM JIRA Clone (JL)</strong></span>
+    <span>Date: <strong>2026‑07‑08</strong></span>
+    <span>Branch: <strong>feature/JL-41-48-collaboration-enhancements</strong></span>
+    <span>Author: <strong>sirisha@sedintechnologies.com</strong></span>
+  </div>
+</header>
+
+<nav class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#summary">Executive summary</a></li>
+    <li><a href="#incident">Incident: Git corruption &amp; recovery</a></li>
+    <li><a href="#runstatus">Application run status</a></li>
+    <li><a href="#verify">Functional verification (live)</a></li>
+    <li><a href="#bugs">Bugs found during verification</a></li>
+    <li><a href="#gaps-platform">Gap analysis — platform</a></li>
+    <li><a href="#gaps-reporting">Gap analysis — reporting &amp; charts</a></li>
+    <li><a href="#plan-theme3">Theme‑3 reporting implementation plan</a></li>
+    <li><a href="#tickets">JIRA tickets — existing &amp; new</a></li>
+    <li><a href="#roadmap">Implementation roadmap</a></li>
+    <li><a href="#next">Recommended next steps</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="summary">
+  <h2>1 &nbsp;Executive summary</h2>
+  <p>JIRA Lite is a <strong>solid core JIRA clone</strong>. All fundamental flows — auth, projects, issues, boards, sprints, comments — were verified working live against the running instance, alongside a broad set of collaboration modules (labels, attachments, worklogs, links, custom fields, automation, watchers, notifications, activity, approvals, shared dashboards, webhooks, wiki).</p>
+  <p>The largest gaps versus Atlassian JIRA are: <strong>(1)</strong> multi‑workspace tenancy &amp; self‑serve onboarding, <strong>(2)</strong> JQL / global search, <strong>(3)</strong> a first‑class Epic→Story→Sub‑task hierarchy with a fuller field model, and <strong>(4)</strong> the analytics suite — burndown, burnup, CFD, cycle‑time, sprint reports — which is not yet built and lacks the historical data it depends on.</p>
+  <div class="grid">
+    <div class="stat"><div class="n">14</div><div class="l">core flows verified ✅</div></div>
+    <div class="stat"><div class="n">4</div><div class="l">bugs found</div></div>
+    <div class="stat"><div class="n">17</div><div class="l">JIRA tickets created</div></div>
+    <div class="stat"><div class="n">6</div><div class="l">roadmap phases</div></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="incident">
+  <h2>2 &nbsp;Incident: Git corruption &amp; recovery</h2>
+  <p>The app failed to start with <code>Failed to resolve import "./components/layout/Sidebar"</code>. Investigation showed the local <span class="mono">.git</span> repository was <strong>corrupted</strong>: the object store was gutted (only 5 loose objects, no packs), refs/reflog pointed at missing objects, and ~90 source files were deleted from the working tree while still staged.</p>
+  <div class="callout bad"><strong>Root cause:</strong> filesystem/sync corruption of <span class="mono">.git/objects</span> (typical of cloud‑sync or antivirus interfering with a Git repo on Windows).</div>
+  <h3>Recovery performed (fully reversible)</h3>
+  <ol>
+    <li>Confirmed the GitHub remote held every branch intact.</li>
+    <li>Moved the corrupted <span class="mono">.git</span> aside to <span class="mono">.git.corrupted-backup</span> (kept, not deleted).</li>
+    <li>Re‑initialized git, re‑added the same <span class="mono">origin</span>, fetched, and checked out the branch — restoring all <strong>67 <span class="mono">.jsx</span></strong> files.</li>
+    <li>Local‑only files preserved untouched: <span class="mono">.env</span>, <span class="mono">node_modules</span>, <span class="mono">.claude/</span>, docs.</li>
+  </ol>
+  <div class="callout warn"><strong>Follow‑ups:</strong> delete <span class="mono">.git.corrupted-backup</span> once satisfied; move the project out of any OneDrive/synced folder (or exclude <span class="mono">.git</span> from sync/AV); commit &amp; push regularly — any uncommitted pre‑incident work is unrecoverable.</div>
+</section>
+
+<!-- 3 -->
+<section id="runstatus">
+  <h2>3 &nbsp;Application run status</h2>
+  <p>After recovery the app was relaunched and smoke‑tested healthy:</p>
+  <div class="scroll"><table>
+    <tr><th>Service</th><th>URL</th><th>Check</th><th>Status</th></tr>
+    <tr><td>Frontend (Vite/React)</td><td class="mono">http://localhost:5173/</td><td>serves <span class="mono">App.jsx</span>, HTTP 200, no resolve errors</td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>API (Express)</td><td class="mono">http://localhost:4000/api/health</td><td><span class="mono">{"status":"ok"}</span></td><td><span class="badge b-ok">OK</span></td></tr>
+    <tr><td>PostgreSQL</td><td class="mono">localhost:5432 / jira_lite</td><td>DB init + queries succeed</td><td><span class="badge b-ok">OK</span></td></tr>
+  </table></div>
+</section>
+
+<!-- 4 -->
+<section id="verify">
+  <h2>4 &nbsp;Functional verification (live)</h2>
+  <p>Core JIRA flows were exercised directly against the running API (not just code reading), including as an Admin/Owner user for the write path.</p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Flow</th><th>Result</th><th>Notes</th></tr>
+    <tr><td>1</td><td>Sign up (JWT)</td><td><span class="badge b-ok">Pass</span></td><td>Returns user + token</td></tr>
+    <tr><td>2</td><td>Log in / "keep me signed in"</td><td><span class="badge b-ok">Pass</span></td><td>1‑day vs 30‑day token</td></tr>
+    <tr><td>3</td><td>Forgot / reset password</td><td><span class="badge b-warn">Present</span></td><td>Token returned in response (no real email)</td></tr>
+    <tr><td>4</td><td>Current user + roles (<span class="mono">/auth/me</span>)</td><td><span class="badge b-ok">Pass</span></td><td>Workspace + project roles</td></tr>
+    <tr><td>5</td><td>RBAC enforcement</td><td><span class="badge b-ok">Pass</span></td><td>Viewer correctly blocked (403)</td></tr>
+    <tr><td>6</td><td>Create project</td><td><span class="badge b-ok">Pass</span></td><td>Auto avatar, lead resolution</td></tr>
+    <tr><td>7</td><td>Create issue</td><td><span class="badge b-ok">Pass</span></td><td>Auto key <span class="mono">VER-01</span>, auto‑watch creator</td></tr>
+    <tr><td>8</td><td>Transition status (To&nbsp;Do→In&nbsp;Progress→Done)</td><td><span class="badge b-ok">Pass</span></td><td>Triggers automation + activity</td></tr>
+    <tr><td>9</td><td>Edit issue</td><td><span class="badge b-ok">Pass</span></td><td>Priority etc.</td></tr>
+    <tr><td>10</td><td>Comment on issue</td><td><span class="badge b-ok">Pass</span></td><td>Author = "Unknown" (see bugs)</td></tr>
+    <tr><td>11</td><td>Delete issue</td><td><span class="badge b-ok">Pass</span></td><td></td></tr>
+    <tr><td>12</td><td>Create sprint</td><td><span class="badge b-ok">Pass</span></td><td></td></tr>
+    <tr><td>13</td><td>Filter issues by status</td><td><span class="badge b-ok">Pass</span></td><td><span class="mono">?status=</span> returns only matching</td></tr>
+    <tr><td>14</td><td>List issues</td><td><span class="badge b-ok">Pass</span></td><td>Returns seeded issues</td></tr>
+  </table></div>
+  <div class="callout"><strong>Role model observed:</strong> <span class="mono">workspaceRole</span> is resolved by matching the login email against the <span class="mono">members</span> table. The seed inserts members but no login accounts, and new signups aren't in <span class="mono">members</span> → they default to <strong>Viewer</strong> with <span class="mono">memberId: null</span> and can't act until manually added.</div>
+</section>
+
+<!-- 5 -->
+<section id="bugs">
+  <h2>5 &nbsp;Bugs found during verification</h2>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Bug</th><th>Detail</th><th>Severity</th></tr>
+    <tr><td>1</td><td>Comment author = "Unknown"</td><td>Comments don't resolve the authenticated user's name.</td><td><span class="badge b-warn">Medium</span></td></tr>
+    <tr><td>2</td><td>Free‑text search ignored</td><td><span class="mono">GET /issues?q=…</span> returns all issues; <span class="mono">q</span> not implemented (only <span class="mono">status</span>).</td><td><span class="badge b-warn">Medium</span></td></tr>
+    <tr><td>3</td><td>Issue‑key collision risk</td><td>Key uses <span class="mono">COUNT(*)+1</span>; after a delete, the next create can collide. Use a monotonic sequence.</td><td><span class="badge b-bad">High</span></td></tr>
+    <tr><td>4</td><td>Over‑strict required fields</td><td><span class="mono">description</span> and <span class="mono">assignee</span> mandatory on create — JIRA allows blank description and <em>Unassigned</em>.</td><td><span class="badge b-warn">Low</span></td></tr>
+  </table></div>
+</section>
+
+<!-- 6 -->
+<section id="gaps-platform">
+  <h2>6 &nbsp;Gap analysis — fundamental platform gaps</h2>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Capability</th><th>Atlassian JIRA</th><th>JIRA Lite today</th><th>Status</th></tr>
+    <tr><td>1</td><td>Multi‑workspace / tenancy</td><td>Isolated sites &amp; orgs</td><td>Single global workspace; all users see all issues</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>2</td><td>Self‑serve onboarding</td><td>Sign up → own site as admin</td><td>New signup = Viewer, can't act until manually added</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>3</td><td>Search — JQL / global text</td><td>Full JQL + quick search</td><td>Only <span class="mono">?status=</span>; <span class="mono">?q=</span> ignored</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>4</td><td>Epic hierarchy</td><td>Epic→Story→Sub‑task</td><td>Epics only in separate table; flat <span class="mono">parent_id</span></td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>5</td><td>Issue field model</td><td>Reporter, dates, resolution, components, versions, points…</td><td>Only key/title/desc/priority/assignee/status/type/sprint/project/parent</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>6</td><td>Story points / estimation</td><td>Real field, drives velocity</td><td>No column — velocity uses a type heuristic</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>7</td><td>Versions / releases</td><td>Fix versions, release burndown</td><td>None (JL‑57)</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>8</td><td>Configurable workflows</td><td>Transitions/validators/post‑functions</td><td>Statuses hardcoded; editor doesn't enforce</td><td><span class="badge b-warn">Partial</span></td></tr>
+    <tr><td>9</td><td>Permission / notification schemes</td><td>Fully configurable</td><td>Fixed role→capability map</td><td><span class="badge b-warn">Partial</span></td></tr>
+    <tr><td>10</td><td>Priorities &amp; statuses</td><td>5 priorities + customizable</td><td>Low/Medium/High only; fixed 5 statuses</td><td><span class="badge b-warn">Partial</span></td></tr>
+    <tr><td>11</td><td>Boards</td><td>Swimlanes, quick filters, WIP</td><td>Single basic board</td><td><span class="badge b-warn">Partial</span></td></tr>
+    <tr><td>12</td><td>Auth: SSO / OAuth / MFA</td><td>Supported</td><td>Email+password JWT only</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>13</td><td>Email delivery</td><td>Real notifications &amp; digests</td><td>Reset token in response; SMTP unconfigured</td><td><span class="badge b-warn">Partial</span></td></tr>
+    <tr><td>14</td><td>Per‑issue history / audit</td><td>Field‑level change log</td><td>Global text activity feed only</td><td><span class="badge b-warn">Partial</span></td></tr>
+    <tr><td>15</td><td>DevOps (Git/CI‑CD/releases)</td><td>Dev panel, smart commits</td><td>None (Theme 4)</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>16</td><td>Mobile responsive</td><td>Responsive + native</td><td>Not implemented (JL‑60)</td><td><span class="badge b-bad">Missing</span></td></tr>
+    <tr><td>17</td><td>Public REST API tokens</td><td>Yes</td><td>Outbound webhooks only</td><td><span class="badge b-bad">Missing</span></td></tr>
+  </table></div>
+</section>
+
+<!-- 7 -->
+<section id="gaps-reporting">
+  <h2>7 &nbsp;Gap analysis — report generation &amp; charts</h2>
+  <p>Current state: the Reports page has 4 stat cards, a basic CSS "Velocity Chart" and a CSS "Priority Distribution" donut (no charting library); "points" are derived heuristically (<span class="mono">Story=8, Bug=5, Task=3</span>) since there is no story‑points field.</p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Report / Chart</th><th>JIRA Lite today</th><th>Status</th><th>Ticket</th></tr>
+    <tr><td>1</td><td>Velocity chart</td><td>Basic CSS bars, heuristic points</td><td><span class="badge b-warn">Partial</span></td><td>—</td></tr>
+    <tr><td>2</td><td>Sprint report</td><td>Only a "Sprint Progress %" stat</td><td><span class="badge b-warn">Partial</span></td><td>JL‑87</td></tr>
+    <tr><td>3</td><td>Burndown chart</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑49</td></tr>
+    <tr><td>4</td><td>Burnup chart</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑49</td></tr>
+    <tr><td>5</td><td>Cumulative Flow Diagram</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑50</td></tr>
+    <tr><td>6</td><td>Control / cycle‑time chart</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑51</td></tr>
+    <tr><td>7</td><td>Created vs Resolved</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑87</td></tr>
+    <tr><td>8</td><td>Epic report / epic burndown</td><td>None (no epic type)</td><td><span class="badge b-bad">Missing</span></td><td>JL‑76</td></tr>
+    <tr><td>9</td><td>Version / release report</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑57</td></tr>
+    <tr><td>10</td><td>Time‑tracking / worklog report</td><td>Data exists, no report</td><td><span class="badge b-bad">Missing</span></td><td>—</td></tr>
+    <tr><td>11</td><td>Average age / resolution‑time</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>—</td></tr>
+    <tr><td>12</td><td>Pie chart report (by field)</td><td>Priority donut only</td><td><span class="badge b-warn">Partial</span></td><td>—</td></tr>
+    <tr><td>13</td><td>Workload / capacity planning</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑53</td></tr>
+    <tr><td>14</td><td>SLA tracking &amp; alerts</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑52</td></tr>
+    <tr><td>15</td><td>OKR / goal tracking</td><td>None</td><td><span class="badge b-bad">Missing</span></td><td>JL‑54</td></tr>
+    <tr><td>16</td><td>Dashboard gadgets</td><td>Bar/Pie/Donut/Sprint‑health/Activity</td><td><span class="badge b-ok">Present</span></td><td>—</td></tr>
+    <tr><td>17</td><td>Report export (PDF/CSV)</td><td>Issue export only; reports not exportable</td><td><span class="badge b-warn">Partial</span></td><td>JL‑88</td></tr>
+    <tr><td>18</td><td>Interactive charting engine</td><td>Hand‑rolled CSS/SVG, static</td><td><span class="badge b-bad">Missing</span></td><td>JL‑88</td></tr>
+  </table></div>
+</section>
+
+<!-- 8 -->
+<section id="plan-theme3">
+  <h2>8 &nbsp;Theme‑3 reporting implementation plan</h2>
+  <div class="callout bad"><strong>Foundational blocker:</strong> there is no status‑history table in the 40‑table schema (<span class="mono">activity</span> is free‑text), points are faked, sprints have no real dates, and no charting library is installed. Burndown/burnup/CFD/cycle‑time cannot be computed without time‑series data. Phase 0 fixes this first.</div>
+
+  <h3>Phase 0 — Data foundation 🔑 (unblocks every chart)</h3>
+  <div class="scroll"><table>
+    <tr><th>Item</th><th>Change</th></tr>
+    <tr><td>Story points</td><td>Add <span class="mono">story_points</span> to <span class="mono">issues</span>; API + UI; make <span class="mono">toPoints()</span> prefer real value</td></tr>
+    <tr><td>Real sprint dates</td><td>Add <span class="mono">start_date, end_date, completed_at</span>; set on start/complete</td></tr>
+    <tr><td>Status history ⭐</td><td>New <span class="mono">issue_status_history</span> table; write a row on create, status PATCH, edit, bulk, automation</td></tr>
+    <tr><td>Sprint scope snapshot</td><td><span class="mono">sprint_scope</span> table capturing committed IDs/points + mid‑sprint adds/removes (burnup scope line)</td></tr>
+    <tr><td>Backfill</td><td>Seed one history row per existing issue so charts aren't empty (accurate only forward from go‑live)</td></tr>
+  </table></div>
+
+  <h3>Phase 1 — Charting infrastructure</h3>
+  <p>Add <span class="mono">@mui/x-charts</span> (MUI‑native, theme/dark aware); build reusable <span class="mono">LineChartCard / AreaChartCard / BarChartCard / ScatterChartCard</span>; extend the <span class="mono">/api/reports</span> router with one endpoint per chart.</p>
+
+  <h3>Phase 2 — The charts (mapped to tickets)</h3>
+  <div class="scroll"><table>
+    <tr><th>Chart</th><th>Endpoint</th><th>Ticket</th></tr>
+    <tr><td>Burndown</td><td><span class="mono">/reports/burndown?sprintId=</span></td><td>JL‑49</td></tr>
+    <tr><td>Burnup</td><td><span class="mono">/reports/burnup?sprintId=</span></td><td>JL‑49</td></tr>
+    <tr><td>Velocity (enhance)</td><td><span class="mono">/reports</span></td><td>—</td></tr>
+    <tr><td>Sprint report</td><td><span class="mono">/reports/sprint/:id</span></td><td>JL‑87</td></tr>
+    <tr><td>Cumulative Flow</td><td><span class="mono">/reports/cfd?projectId=</span></td><td>JL‑50</td></tr>
+    <tr><td>Cycle &amp; lead time</td><td><span class="mono">/reports/cycle-time?projectId=</span></td><td>JL‑51</td></tr>
+    <tr><td>Created vs Resolved</td><td><span class="mono">/reports/created-resolved</span></td><td>JL‑87</td></tr>
+    <tr><td>SLA tracking &amp; alerts</td><td><span class="mono">/reports/sla</span> + <span class="mono">sla_policies</span></td><td>JL‑52</td></tr>
+    <tr><td>Capacity planning</td><td><span class="mono">/reports/capacity?sprintId=</span></td><td>JL‑53</td></tr>
+    <tr><td>OKR / goals</td><td><span class="mono">goals</span> + <span class="mono">goal_links</span></td><td>JL‑54</td></tr>
+  </table></div>
+
+  <h3>Phase 3 — Delivery &amp; polish</h3>
+  <p>Report export (PDF/CSV, reuse <span class="mono">importExport.js</span>); dashboard gadgets for new charts; project/sprint/date‑range selectors; unit + integration + render tests; permissions (reports Viewer+, SLA/capacity/OKR config Admin).</p>
+</section>
+
+<!-- 9 -->
+<section id="tickets">
+  <h2>9 &nbsp;JIRA tickets — existing &amp; newly created</h2>
+
+  <h3>Already existed (no new ticket needed)</h3>
+  <div class="scroll"><table>
+    <tr><th>Ticket</th><th>Scope</th><th>Theme</th></tr>
+    <tr><td>JL‑49</td><td>Burndown / Burnup</td><td>Theme 3</td></tr>
+    <tr><td>JL‑50</td><td>Cumulative Flow Diagram</td><td>Theme 3</td></tr>
+    <tr><td>JL‑51</td><td>Cycle‑time analytics</td><td>Theme 3</td></tr>
+    <tr><td>JL‑52</td><td>SLA tracking &amp; alerts</td><td>Theme 3</td></tr>
+    <tr><td>JL‑53</td><td>Capacity planning</td><td>Theme 3</td></tr>
+    <tr><td>JL‑54</td><td>OKR / goal tracking</td><td>Theme 3</td></tr>
+    <tr><td>JL‑55…60</td><td>Git, CI/CD, releases, API docs, webhooks, mobile</td><td>Theme 4</td></tr>
+  </table></div>
+
+  <h3>Newly created (<span class="badge b-new">17 issues</span>)</h3>
+  <p><strong>New parent — JL‑72 · Theme 5: Platform Foundation &amp; Enterprise Parity</strong> (Story), with 13 sub‑tasks:</p>
+  <div class="scroll"><table>
+    <tr><th>Ticket</th><th>Gap</th><th>Parent</th></tr>
+    <tr><td>JL‑73</td><td>Multi‑workspace / tenant data isolation</td><td>JL‑72</td></tr>
+    <tr><td>JL‑74</td><td>Self‑serve workspace onboarding &amp; member invitations</td><td>JL‑72</td></tr>
+    <tr><td>JL‑75</td><td>JQL‑style advanced search &amp; global text search</td><td>JL‑72</td></tr>
+    <tr><td>JL‑76</td><td>Epic issue type &amp; Epic→Story→Sub‑task hierarchy</td><td>JL‑72</td></tr>
+    <tr><td>JL‑77</td><td>Expanded issue field model</td><td>JL‑72</td></tr>
+    <tr><td>JL‑78</td><td>Configurable priorities &amp; statuses</td><td>JL‑72</td></tr>
+    <tr><td>JL‑79</td><td>Configurable workflow engine</td><td>JL‑72</td></tr>
+    <tr><td>JL‑80</td><td>Permission &amp; notification schemes</td><td>JL‑72</td></tr>
+    <tr><td>JL‑81</td><td>SSO / OAuth + MFA authentication</td><td>JL‑72</td></tr>
+    <tr><td>JL‑82</td><td>Per‑issue change history / audit log</td><td>JL‑72</td></tr>
+    <tr><td>JL‑83</td><td>Real SMTP email delivery</td><td>JL‑72</td></tr>
+    <tr><td>JL‑84</td><td>Public REST API + API token management</td><td>JL‑72</td></tr>
+    <tr><td>JL‑85</td><td>Board configuration (swimlanes, quick filters, WIP)</td><td>JL‑72</td></tr>
+  </table></div>
+  <p><strong>Added under existing Theme 3 (JL‑29):</strong></p>
+  <div class="scroll"><table>
+    <tr><th>Ticket</th><th>Gap</th><th>Parent</th></tr>
+    <tr><td>JL‑86</td><td>Reporting data foundation — story points + status‑history (prerequisite)</td><td>JL‑29</td></tr>
+    <tr><td>JL‑87</td><td>Sprint report + Created‑vs‑Resolved report</td><td>JL‑29</td></tr>
+    <tr><td>JL‑88</td><td>Report export (PDF/CSV) + charting library integration</td><td>JL‑29</td></tr>
+  </table></div>
+</section>
+
+<!-- 10 -->
+<section id="roadmap">
+  <h2>10 &nbsp;Implementation roadmap (all pending work)</h2>
+  <div class="callout"><strong>Key decision up front — multi‑tenancy timing (JL‑73):</strong> recommended to <em>scaffold <span class="mono">workspace_id</span> early</em> (Phase 1) so all later features are tenant‑aware, deferring the workspace UI to Phase 4. Deferring tenancy entirely means re‑touching ~40 tables later (highest rework/risk).</div>
+  <div class="scroll"><table>
+    <tr><th>Phase</th><th>Focus</th><th>Tickets</th><th>Why / dependency</th></tr>
+    <tr><td><strong>0</strong></td><td>Stabilize &amp; close in‑flight</td><td>Close Theme 2 (JL‑41→48), JL‑36, 4 bug fixes, JL‑3, JL‑5</td><td>Fast visible value; no dependencies</td></tr>
+    <tr><td><strong>1</strong> 🔑</td><td>Data &amp; model foundations</td><td>JL‑86, JL‑82, JL‑77, JL‑78, JL‑73 scaffold</td><td>Unblocks search, reports, workflows, audit</td></tr>
+    <tr><td><strong>2</strong></td><td>Search &amp; hierarchy</td><td>JL‑75, JL‑76</td><td>Needs richer fields (JL‑77)</td></tr>
+    <tr><td><strong>3</strong></td><td>Analytics suite (Theme 3)</td><td>JL‑88 → JL‑49 → JL‑50/51 → JL‑87 → JL‑52/53/54</td><td>All depend on JL‑86</td></tr>
+    <tr><td><strong>4</strong></td><td>Platform hardening (Theme 5)</td><td>JL‑83 → JL‑74 → JL‑73 UI → JL‑79 → JL‑80 → JL‑85 → JL‑81 → JL‑84</td><td>JL‑74 needs email; JL‑79 needs JL‑78</td></tr>
+    <tr><td><strong>5</strong></td><td>DevOps &amp; advanced (Theme 4)</td><td>JL‑57 → JL‑55 → JL‑56 → JL‑59 → JL‑58; JL‑60 continuous</td><td>JL‑58 pairs with JL‑84</td></tr>
+  </table></div>
+
+  <h3>Critical path</h3>
+<pre>JL-86 (data foundation) ─┬─&gt; Theme 3 charts (JL-49/50/51/52/53/54, 87, 88)
+                         └─&gt; JL-82 (audit history, shared table)
+JL-77 (fields) ──────────┬─&gt; JL-75 (search)
+JL-78 (statuses) ────────┴─&gt; JL-79 (workflow engine)
+JL-83 (email) ───────────&gt; JL-74 (onboarding/invites)
+JL-73 scaffold (early) ──&gt; everything tenant-aware
+JL-84 (public API) &lt;──── JL-58 (API docs)</pre>
+</section>
+
+<!-- 11 -->
+<section id="next">
+  <h2>11 &nbsp;Recommended next steps</h2>
+  <ol>
+    <li><strong>Confirm the multi‑tenancy decision</strong> (scaffold early vs defer).</li>
+    <li><strong>Run Phase 0</strong> — close Theme 2 and fix the 4 audit bugs (fast wins).</li>
+    <li><strong>Start Phase 1 / JL‑86 + JL‑82</strong> as the shared foundation PR.</li>
+    <li>Encode the critical path in JIRA via "blocks" links and add <span class="mono">phase-0…phase-5</span> labels for board visibility.</li>
+    <li>Delete <span class="mono">.git.corrupted-backup</span> and move the repo out of any synced folder.</li>
+  </ol>
+</section>
+
+<footer>
+  Generated from the JIRA Lite functional audit session · 2026‑07‑08 · ECM JIRA Clone (project key <span class="mono">JL</span>)
+</footer>
+
+    </div>
+  </main>
+</div>
+<script>
+  (function () {
+    const links = Array.from(document.querySelectorAll('.side-nav a[href^="#"]'));
+    const map = new Map();
+    links.forEach((l) => { const id = l.getAttribute('href').slice(1); const el = document.getElementById(id); if (el) map.set(el, l); });
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          links.forEach((l) => l.classList.remove('active'));
+          const a = map.get(e.target); if (a) a.classList.add('active');
+        }
+      });
+    }, { rootMargin: '-15% 0px -75% 0px', threshold: 0 });
+    map.forEach((_l, el) => obs.observe(el));
+    document.querySelectorAll('.side-nav a[href^="#"]').forEach((a) =>
+      a.addEventListener('click', () => document.querySelector('.side-nav').classList.remove('open')));
+  })();
+</script>
+</body>
+</html>

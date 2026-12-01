@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECM JIRA Clone — Technical Design</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="logo">EJ</span>
+      <span>ECM JIRA Clone <span class="sub">— Technical Design</span></span>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="menu-toggle" aria-label="Toggle navigation" onclick="document.querySelector('.side-nav').classList.toggle('open')">☰</button>
+      <nav>
+        <a href="index.html" class="active">Home</a>
+        <a href="hld.html">HLD</a>
+        <a href="lld.html">LLD</a>
+        <a href="jira-lite-audit-observations.html">Audit</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side-nav">
+      <div class="side-title">On this page</div>
+      <ol>
+        <li><a href="#overview" class="active">Overview</a></li>
+        <li><a href="#documents">The documents</a></li>
+        <li><a href="#stack">Stack at a glance</a></li>
+        <li><a href="#modules">Feature themes</a></li>
+        <li><a href="#howto">How to read</a></li>
+      </ol>
+      <div class="divider"></div>
+      <div class="side-title">Documents</div>
+      <ol class="cross-link">
+        <li><a href="hld.html">High-Level Design →</a></li>
+        <li><a href="lld.html">Low-Level Design →</a></li>
+        <li><a href="jira-lite-audit-observations.html">Audit Observations →</a></li>
+      </ol>
+    </aside>
+
+    <main class="content">
+      <div class="content-inner">
+        <section id="overview" class="section">
+          <div class="doc-hero">
+            <h1>ECM JIRA Clone — Technical Design</h1>
+            <p class="doc-subtitle">A full-stack agile project management tool ("JIRA Lite"): React 19 + Vite SPA over an Express 5 + PostgreSQL API.</p>
+            <p>This documentation set describes the real, implemented system: its architecture, data model,
+              security model, feature modules, and runtime behavior. It is grounded in the actual codebase —
+              real table names, endpoints, middleware, and function signatures — not a generic template.</p>
+            <div class="meta-row">
+              <span><b>Frontend:</b> React 19 · Vite 7 · MUI 7</span>
+              <span><b>Backend:</b> Express 5 · PostgreSQL (pg 8)</span>
+              <span><b>Auth:</b> JWT (jsonwebtoken)</span>
+              <span><b>Status:</b> Design reference</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="documents" class="section">
+          <h2>The documents</h2>
+          <p>The design is split into two complementary views. Start with the HLD for the shape of the system,
+            then drop into the LLD for the mechanics.</p>
+          <div class="card-grid">
+            <a class="card link-card" href="hld.html">
+              <div class="card-kicker">High-Level Design</div>
+              <h3>HLD — the what &amp; why</h3>
+              <p>System context, tech stack, layered architecture, the module map, the two-tier RBAC model,
+                key runtime flows, the data architecture overview, and non-functional concerns.</p>
+              <span class="card-arrow">Open HLD →</span>
+            </a>
+            <a class="card link-card" href="lld.html">
+              <div class="card-kicker">Low-Level Design</div>
+              <h3>LLD — the how</h3>
+              <p>Backend conventions, the ER data model, auth/RBAC internals, a full API reference, key module
+                designs (issue lifecycle, automation, notifications, webhooks, wiki), the frontend architecture,
+                and build/run/test details.</p>
+              <span class="card-arrow">Open LLD →</span>
+            </a>
+          </div>
+        </section>
+
+        <section id="stack" class="section">
+          <h2>Stack at a glance</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Layer</th><th>Technology</th><th>Role</th></tr></thead>
+              <tbody>
+                <tr><td>SPA</td><td>React 19, React Router 7, MUI 7</td><td>Component UI, client routing, context state</td></tr>
+                <tr><td>Build / dev</td><td>Vite 7</td><td>Dev server (port 5173), <code>/api</code> proxy, production bundle</td></tr>
+                <tr><td>API</td><td>Express 5 (Node, ESM)</td><td>REST endpoints under <code>/api</code> (port 4000)</td></tr>
+                <tr><td>Auth</td><td>jsonwebtoken</td><td>Bearer JWT, two-tier RBAC middleware</td></tr>
+                <tr><td>Data</td><td>PostgreSQL via <code>pg</code> pool</td><td>~40 tables, SQLite-compatible query layer</td></tr>
+                <tr><td>Email</td><td>nodemailer</td><td>Notification / digest email (SMTP)</td></tr>
+                <tr><td>Tests</td><td>Vitest + Testing Library + supertest</td><td>Frontend jsdom + backend integration/unit</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="modules" class="section">
+          <h2>Feature themes</h2>
+          <div class="card-grid">
+            <div class="card">
+              <div class="card-kicker">Core PM (Theme-1)</div>
+              <h3>Issue-centric work</h3>
+              <p>Sub-tasks, labels, attachments, issue linking, time tracking, custom fields, automation rules,
+                bulk operations, import/export.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Collaboration</div>
+              <h3>Team communication</h3>
+              <p>@mentions, notifications (+ SSE + email digest), watch/follow, activity feed, approval workflows,
+                shared dashboards, webhooks, project wiki.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Foundation</div>
+              <h3>Auth, RBAC, boards</h3>
+              <p>JWT auth, workspace + project roles, boards/backlog/sprints, reports, roadmap.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="howto" class="section">
+          <h2>How to read this set</h2>
+          <ul>
+            <li>Every page has a <strong>fixed header</strong> (Home / HLD / LLD) and a <strong>left in-page navigation</strong> sidebar that highlights the current section as you scroll.</li>
+            <li>Diagrams are rendered with <strong>Mermaid</strong>: block/architecture graphs for structure, sequence diagrams for runtime flows, flowcharts for decision logic, and an ER diagram for the data model.</li>
+            <li>The pages adapt to <strong>light and dark</strong> themes and are responsive; wide tables and diagrams scroll inside their own containers.</li>
+          </ul>
+        </section>
+
+        <footer class="doc-footer">
+          <span>ECM JIRA Clone — Technical Design Documentation</span>
+          <span>Grounded in the repository source.</span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Scrollspy: highlight the sidebar link for the section in view.
+    (function () {
+      const links = Array.from(document.querySelectorAll('.side-nav a[href^="#"]'));
+      const map = new Map();
+      links.forEach((l) => { const id = l.getAttribute('href').slice(1); const el = document.getElementById(id); if (el) map.set(el, l); });
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            links.forEach((l) => l.classList.remove('active'));
+            const active = map.get(e.target);
+            if (active) active.classList.add('active');
+          }
+        });
+      }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+      map.forEach((_l, el) => obs.observe(el));
+      document.querySelectorAll('.side-nav a[href^="#"]').forEach((a) =>
+        a.addEventListener('click', () => document.querySelector('.side-nav').classList.remove('open')));
+    })();
+  </script>
+</body>
+</html>

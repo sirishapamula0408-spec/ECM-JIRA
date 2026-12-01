@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECM JIRA Clone — Production Readiness</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+  <style>
+    /* Severity badges (theme-aware, local to this page) */
+    .sev { display:inline-block; padding:2px 10px; border-radius:10px; font-size:11.5px; font-weight:700; letter-spacing:.02em; white-space:nowrap; }
+    .sev-critical { background:#ffebe6; color:#bf2600; border:1px solid #ff8f73; }
+    .sev-high     { background:#fffae6; color:#974f0c; border:1px solid #ffc400; }
+    .sev-medium   { background:#e9f2ff; color:#0747a6; border:1px solid #4c9aff; }
+    .sev-low      { background:#f4f5f7; color:#42526e; border:1px solid #c1c7d0; }
+    [data-theme="dark"] .sev-critical, html[data-theme="dark"] .sev-critical { background:#3d1512; color:#ff9c8f; border-color:#7a2e22; }
+    [data-theme="dark"] .sev-high,     html[data-theme="dark"] .sev-high     { background:#33290a; color:#ffd666; border-color:#7a6320; }
+    [data-theme="dark"] .sev-medium,   html[data-theme="dark"] .sev-medium   { background:#12283f; color:#9cc9ff; border-color:#2f6dbd; }
+    [data-theme="dark"] .sev-low,      html[data-theme="dark"] .sev-low      { background:#22272b; color:#9fadbc; border-color:#454f59; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) .sev-critical { background:#3d1512; color:#ff9c8f; border-color:#7a2e22; }
+      html:not([data-theme="light"]) .sev-high     { background:#33290a; color:#ffd666; border-color:#7a6320; }
+      html:not([data-theme="light"]) .sev-medium   { background:#12283f; color:#9cc9ff; border-color:#2f6dbd; }
+      html:not([data-theme="light"]) .sev-low      { background:#22272b; color:#9fadbc; border-color:#454f59; }
+    }
+    .status-ok::before { content:"✅ "; } .status-warn::before { content:"⚠️ "; } .status-fail::before { content:"❌ "; }
+    .toplist { counter-reset: topn; list-style:none; padding-left:0; }
+    .toplist li { counter-increment: topn; position:relative; padding:10px 12px 10px 46px; margin:8px 0; border:1px solid var(--note-border); border-radius:8px; background: var(--note-bg); }
+    .toplist li::before { content: counter(topn); position:absolute; left:12px; top:10px; width:24px; height:24px; border-radius:50%; background:var(--note-border); color:#fff; font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; }
+    .toplist li:nth-child(-n+4) { border-color:#ff8f73; background: rgba(255,86,48,.08); }
+    .toplist li:nth-child(-n+4)::before { background:#de350b; }
+    td code, li code { word-break: break-word; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="index.html">
+      <span class="logo">EJ</span>
+      <span>ECM JIRA Clone <span class="sub">— Production Readiness</span></span>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="menu-toggle" aria-label="Toggle navigation" onclick="document.querySelector('.side-nav').classList.toggle('open')">☰</button>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="hld.html">HLD</a>
+        <a href="lld.html">LLD</a>
+        <a href="jira-lite-audit-observations.html">Audit</a>
+        <a href="production-readiness.html" class="active">Prod Readiness</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="side-nav">
+      <div class="side-title">On this page</div>
+      <ol>
+        <li><a href="#summary" class="active">Executive summary</a></li>
+        <li><a href="#scorecard">Readiness scorecard</a></li>
+        <li><a href="#security">1 · Security</a></li>
+        <li><a href="#reliability">2 · Reliability &amp; data integrity</a></li>
+        <li><a href="#performance">3 · Performance &amp; scale</a></li>
+        <li><a href="#observability">4 · Observability</a></li>
+        <li><a href="#config">5 · Config &amp; environment</a></li>
+        <li><a href="#testing">6 · Testing &amp; CI</a></li>
+        <li><a href="#tenancy">7 · Multi-tenancy</a></li>
+        <li><a href="#frontend">8 · Frontend concerns</a></li>
+        <li><a href="#deployment">9 · Deployment &amp; ops</a></li>
+        <li><a href="#docs">10 · Documentation &amp; DX</a></li>
+        <li><a href="#top10">Top 10 must-do</a></li>
+      </ol>
+      <div class="divider"></div>
+      <div class="side-title">Documents</div>
+      <ol class="cross-link">
+        <li><a href="hld.html">High-Level Design →</a></li>
+        <li><a href="lld.html">Low-Level Design →</a></li>
+        <li><a href="jira-lite-audit-observations.html">Audit Observations →</a></li>
+      </ol>
+    </aside>
+
+    <main class="content">
+      <div class="content-inner">
+
+        <section id="summary" class="section">
+          <div class="doc-hero">
+            <h1>Production-Readiness Analysis</h1>
+            <p class="doc-subtitle">What must be done before the ECM JIRA Clone can safely serve real users in production.</p>
+            <p>This report audits the full delivered system on the <code>integration/JL-batch-1</code> branch
+              (41 route modules, 5 services, 56 tables, 25 pages). Every finding below is grounded in a specific
+              file and line in the codebase. Severity reflects the risk to a <em>production</em> deployment —
+              many items are perfectly acceptable in development.</p>
+            <div class="meta-row">
+              <span><b>Verdict:</b> Not production-ready yet</span>
+              <span><b>Critical findings:</b> 7 (5 unconditional + 2 multi-tenant-only)</span>
+              <span><b>High findings:</b> 18</span>
+              <span><b>Est. effort to "single-tenant prod":</b> 2–4 focused weeks</span>
+            </div>
+          </div>
+
+          <p>The application is <strong>functionally rich and architecturally sound</strong>: consistent
+            <code>asyncHandler</code> error wrapping, fully parameterized SQL with a whitelisted JQL builder,
+            two-tier RBAC, TOTP MFA, hashed API tokens, HMAC-signed webhooks, ~596 unit/integration test cases,
+            an OpenAPI spec at <code>/api/docs</code>, and 40+ database indexes. That is a strong foundation.</p>
+
+          <p>However, it is currently a <strong>development-grade deployment</strong>. The blocking themes are:</p>
+          <ul>
+            <li><strong>Security hardening is absent at the HTTP layer</strong> — no helmet, no rate limiting, permissive CORS, a hard-coded JWT secret fallback, and a stored-XSS hole in the markdown preview.</li>
+            <li><strong>Data integrity is best-effort</strong> — zero SQL transactions anywhere, an issue-key generator that collides after any delete, and demo seed data that loads into whatever database it boots against.</li>
+            <li><strong>There is no operational story</strong> — no Dockerfile for the app, no CI pipeline, no structured logging or error tracking, no real migration tool, and no documented production serving path for the SPA.</li>
+            <li><strong>Multi-tenancy is a foundation, not a feature</strong> — queries are not workspace-scoped and the <code>X-Workspace-Id</code> header is trusted without a membership check. Ship single-tenant, or finish isolation first.</li>
+          </ul>
+        </section>
+
+        <section id="scorecard" class="section">
+          <h2>Readiness scorecard</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Category</th><th>Status</th><th>Risk if shipped today</th><th>Headline gap</th></tr></thead>
+              <tbody>
+                <tr><td>1 · Security</td><td class="status-fail">Blocked</td><td>Critical</td><td>JWT secret fallback, stored XSS, no rate limiting / helmet, permissive CORS</td></tr>
+                <tr><td>2 · Reliability &amp; data integrity</td><td class="status-fail">Blocked</td><td>High</td><td>No transactions; issue-key collisions after delete; seed data runs in prod</td></tr>
+                <tr><td>3 · Performance &amp; scale</td><td class="status-warn">Needs work</td><td>Medium</td><td>Unpaginated issue list; no caching; single bundle</td></tr>
+                <tr><td>4 · Observability</td><td class="status-fail">Blocked</td><td>High</td><td>console.* only; no request logs, error tracking, metrics, or deep health check</td></tr>
+                <tr><td>5 · Config &amp; environment</td><td class="status-warn">Needs work</td><td>High</td><td>No startup env validation; .env.example missing JWT_SECRET; silent SMTP fallback</td></tr>
+                <tr><td>6 · Testing &amp; CI</td><td class="status-warn">Needs work</td><td>Medium</td><td>Strong unit suite, but no CI pipeline, no e2e, ESLint currently broken</td></tr>
+                <tr><td>7 · Multi-tenancy</td><td class="status-fail">Blocked (if multi-tenant)</td><td>Critical*</td><td>No per-query row isolation; workspace header trusted without membership check</td></tr>
+                <tr><td>8 · Frontend</td><td class="status-warn">Needs work</td><td>Medium</td><td>XSS in markdown preview; no code splitting; token in localStorage</td></tr>
+                <tr><td>9 · Deployment &amp; ops</td><td class="status-fail">Blocked</td><td>High</td><td>No app Dockerfile, no migration-on-deploy, no automated backups, no HTTPS story</td></tr>
+                <tr><td>10 · Documentation &amp; DX</td><td class="status-ok">Acceptable</td><td>Low</td><td>Good design docs + OpenAPI; thin README and incomplete .env.example</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note"><b>*Multi-tenancy caveat</b> The Critical rating applies only if more than one customer/workspace shares a deployment. For a single-team, single-workspace install, category 7 drops to Low — but then the workspace switcher UI should be hidden.</div>
+        </section>
+
+        <section id="security" class="section">
+          <h2>1 · Security</h2>
+          <p>SQL injection posture is <strong>good</strong>: every route uses <code>?</code> placeholders bound as
+            parameters (<code>convertPlaceholders()</code> in <code>server/db.js</code>), and the JQL search builder
+            (<code>server/services/jqlSearch.js</code>) whitelists field names and ORDER BY columns. Passwords are
+            salted PBKDF2-SHA512 (100k iterations), API tokens are stored as SHA-256 hashes, webhook payloads are
+            HMAC-signed, and TOTP MFA exists. The gaps are at the HTTP layer and in output encoding.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><code>server/config.js:3</code> ships a hard-coded JWT secret fallback (<code>'ecm-jira-dev-secret-change-in-production'</code>). <code>.env.example</code> does not even list <code>JWT_SECRET</code>, so a copy-paste deployment silently signs every session with a public secret — anyone can forge admin tokens.</td>
+                  <td><span class="sev sev-critical">Critical</span></td>
+                  <td>Remove the fallback; on boot, if <code>NODE_ENV=production</code> and <code>JWT_SECRET</code> is unset/short, <code>process.exit(1)</code>. Add it to <code>.env.example</code> with a generation hint (<code>openssl rand -hex 32</code>).</td>
+                </tr>
+                <tr>
+                  <td>Stored XSS: <code>src/components/issues/RichTextEditor.jsx:81-106</code> converts markdown to HTML with regex replaces and injects it via <code>dangerouslySetInnerHTML</code> (line 145) <em>without escaping HTML first</em>. A description containing <code>&lt;img src=x onerror=...&gt;</code> executes in every viewer's browser — and the JWT lives in localStorage.</td>
+                  <td><span class="sev sev-critical">Critical</span></td>
+                  <td>HTML-escape the raw text before applying markdown regexes, or replace the hand-rolled renderer with <code>marked</code> + <code>DOMPurify.sanitize()</code>. Add an XSS regression test.</td>
+                </tr>
+                <tr>
+                  <td>No brute-force protection or rate limiting anywhere. <code>POST /api/auth/login</code> allows unlimited attempts; MFA codes (6 digits, <code>window: 1</code>) are brute-forceable; password reset endpoints can be hammered. Neither <code>express-rate-limit</code> nor any lockout logic exists in <code>package.json</code> or <code>server/index.js</code>.</td>
+                  <td><span class="sev sev-critical">Critical</span></td>
+                  <td>Add <code>express-rate-limit</code> (strict on <code>/api/auth/*</code>, generous globally) plus per-account lockout/backoff after N failed logins and N failed TOTP attempts.</td>
+                </tr>
+                <tr>
+                  <td>No security headers: <code>helmet</code> is not installed; <code>server/index.js:53-57</code> registers only <code>cors</code> + <code>express.json</code>. Missing HSTS, X-Content-Type-Options, frame protection, CSP.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Add <code>helmet()</code> as the first middleware; layer a CSP appropriate for the SPA.</td>
+                </tr>
+                <tr>
+                  <td>CORS defaults to reflect-any-origin with credentials: <code>origin: process.env.CORS_ORIGIN || true, credentials: true</code> (<code>server/index.js:53-56</code>). Unless <code>CORS_ORIGIN</code> is set (it is not in <code>.env.example</code>), any website can call the API with a victim's credentials context.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Require an explicit origin allowlist in production; fail startup if unset. Add <code>CORS_ORIGIN</code> to <code>.env.example</code>.</td>
+                </tr>
+                <tr>
+                  <td>JWTs stored in localStorage/sessionStorage (<code>src/api/client.js:14-45</code>) with no refresh or revocation. Logout is purely client-side; a stolen 30-day "remember me" token (<code>auth.js:144</code>) cannot be invalidated. Note <code>JWT_EXPIRES_IN</code> config is dead — <code>issueToken()</code> hard-codes 1d/7d/30d.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Move to short-lived access tokens + httpOnly-cookie refresh tokens with a server-side revocation list (or at minimum shorten "remember me" and add a token-version claim checked in <code>authGuard</code>).</td>
+                </tr>
+                <tr>
+                  <td>Password reset token is returned in the API response whenever SMTP is unconfigured (<code>server/routes/auth.js:191-193</code>). Convenient in dev — but a production deploy that forgets SMTP hands account-takeover tokens to anyone who posts a victim's email.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Gate the token echo on <code>NODE_ENV !== 'production'</code>, not on SMTP presence. In production, unconfigured SMTP should be a startup error for the reset flow.</td>
+                </tr>
+                <tr>
+                  <td>Attachment safety: upload accepts any MIME/extension with no allowlist and no malware scanning; files land on local disk (<code>server/routes/attachments.js:12,50-53</code>) — lost on container rebuild, broken with &gt;1 instance. The download route has no project-level authorization: any authenticated user can fetch any attachment by ID. The 25&nbsp;MB <code>express.json</code> limit applies to <em>every</em> endpoint, enabling memory-amplification abuse.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Move to S3-compatible object storage (streamed, multipart), enforce an extension/MIME allowlist + per-file size cap, scope the 25&nbsp;MB body limit to the upload route only, add project-membership checks on download, and add AV scanning if untrusted users upload.</td>
+                </tr>
+                <tr>
+                  <td>Weak password policy: minimum 6 characters, no complexity/breach checks (<code>auth.js:27-30, 207-210</code>). PBKDF2 is run with <em>synchronous</em> <code>pbkdf2Sync</code> (<code>server/middleware/validate.js:17-28</code>), blocking the event loop ~100ms per login attempt.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Raise the minimum to 8–12 chars with a common-password check; switch to async <code>argon2id</code> or <code>bcrypt</code>.</td>
+                </tr>
+                <tr>
+                  <td>Comment author is client-supplied: <code>POST /:issueId/comments</code> trusts <code>req.body.author</code> (<code>server/routes/comments.js:38-49</code>), so any member can impersonate anyone in comments (and in the mention notifications built from it).</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Derive the author from <code>req.user</code> server-side; ignore any client-sent author field. (Also fixes the "Unknown" bug — see §2.)</td>
+                </tr>
+                <tr>
+                  <td><code>POST /api/auth/mfa/disable</code> requires only a valid JWT (<code>auth.js:322-325</code>) — a stolen session can silently strip MFA. OAuth <code>state</code> is generated but never persisted or validated (<code>auth.js:361-363</code>, acknowledged in comments; endpoints are 501-gated today).</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Require password + current TOTP code to disable MFA. Persist and verify OAuth <code>state</code> before enabling any provider.</td>
+                </tr>
+                <tr>
+                  <td><code>convertPlaceholders()</code> (<code>server/db.js:19-36</code>) is a character scanner that only understands single-quoted strings — a future query containing <code>?</code> in a dollar-quoted string or comment would mis-bind parameters. Not exploitable today, but fragile.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Document the constraint, add a lint rule/test for it, or migrate hot paths to native <code>$N</code> placeholders over time.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="reliability" class="section">
+          <h2>2 · Reliability &amp; data integrity</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>Issue keys are generated as <code>COUNT(*)+1</code> (<code>server/routes/issues.js:207-229</code>). After <em>any</em> delete (JL-39 added <code>DELETE /api/issues/:id</code>), the count drops and the next insert collides with an existing <code>issue_key</code> UNIQUE value → 500 on every subsequent create in that project. Also racy under concurrent creates. The same pattern is used by import (<code>importExport.js:124</code>).</td>
+                  <td><span class="sev sev-critical">Critical</span></td>
+                  <td>Add a <code>next_issue_number</code> counter on <code>projects</code> updated atomically (<code>UPDATE ... SET n = n + 1 RETURNING n</code>) or a per-project sequence; never derive keys from row counts.</td>
+                </tr>
+                <tr>
+                  <td><strong>Zero SQL transactions in the entire backend</strong> — no <code>BEGIN/COMMIT</code> in any route or service. Multi-step writes are non-atomic: issue create + activity + auto-watch (<code>issues.js:230-250</code>), signup user + member + workspace bootstrap (<code>auth.js:39-98</code>), wiki edit + version snapshot, import commit loops, approval + status change. A crash mid-sequence leaves inconsistent data. All queries also grab their own pooled connection, so even "read then write" pairs are not isolated.</td>
+                  <td><span class="sev sev-critical">Critical</span></td>
+                  <td>Add a <code>withTransaction(async (client) =&gt; {...})</code> helper to <code>server/db.js</code> (checkout one client, BEGIN/COMMIT/ROLLBACK) and wrap every multi-statement write path, starting with issue create, signup, import, and wiki save.</td>
+                </tr>
+                <tr>
+                  <td>Demo seed data always loads: <code>initializeDatabase()</code> ends with <code>await seedDatabase()</code> (<code>server/db.js:1072-1073</code>), inserting fictional ECM-1…ECM-8 issues, sprints, and members into any empty database — including production on first boot.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Gate seeding behind <code>NODE_ENV !== 'production'</code> or an explicit <code>SEED_DEMO_DATA=true</code> flag / <code>npm run seed</code> script.</td>
+                </tr>
+                <tr>
+                  <td>Schema management is a 1,085-line <code>initializeDatabase()</code> of <code>CREATE TABLE IF NOT EXISTS</code> + <code>columnExists()</code> checks executed on every boot. There is no versioning, no down-migrations, no advisory locking — two instances booting concurrently race the DDL, and one failure aborts startup silently (see next row).</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Adopt a real migration tool (<code>node-pg-migrate</code>, <code>dbmate</code>, or <code>knex</code> migrations), convert the current schema into migration 0001, and run migrations as a deploy step — not at app boot.</td>
+                </tr>
+                <tr>
+                  <td>Startup failure is swallowed: <code>initializeDatabase().catch(err =&gt; console.error(...))</code> (<code>server/index.js:127-129</code>) logs and leaves the process alive but <em>never listening</em> — an orchestrator sees a "running" container serving nothing.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td><code>process.exit(1)</code> on init failure so the supervisor restarts/alerts.</td>
+                </tr>
+                <tr>
+                  <td>Known bug confirmed: comment author falls back to <code>'Unknown'</code> (<code>comments.js:49</code>) because the API relies on the client to send <code>author</code> instead of using the authenticated <code>req.user</code>.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Resolve author server-side from <code>req.user.email</code> → member name; backfill existing "Unknown" rows where the mention/notification trail identifies the actor.</td>
+                </tr>
+                <tr>
+                  <td><code>errorHandler</code> flattens everything to <code>500 Internal server error</code> (<code>server/middleware/errorHandler.js:7-10</code>): thrown errors that carry a <code>status</code> (e.g. from services) lose it, PG constraint violations (like the issue-key collision above) surface as opaque 500s, and there is no error ID for correlation.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Respect <code>err.status</code>, map common PG codes (23505 unique, 23503 FK) to 409/400, and attach a request/error ID to both the log line and the JSON body.</td>
+                </tr>
+                <tr>
+                  <td>Graceful shutdown only closes the DB pool (<code>server/db.js:1084-1085</code>, non-awaited <code>pool.end()</code>); the HTTP server is never closed, so in-flight requests are severed on SIGTERM.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Keep the <code>app.listen()</code> handle, call <code>server.close()</code> first, then <code>await pool.end()</code>, with a hard-exit timeout.</td>
+                </tr>
+                <tr>
+                  <td>Activity timestamps are prose: <code>activity.happened_at</code> is <code>TEXT</code> (<code>db.js:186</code>) and inserts store the literal string <code>'Just now'</code> (<code>issues.js:240-244</code>). Historical ordering/filtering relies on the newer <code>created_at</code> column only where it was backfilled.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Write <code>NOW()</code> timestamps everywhere, render relative time client-side, and migrate/retire the text column.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="performance" class="section">
+          <h2>3 · Performance &amp; scale</h2>
+          <p><strong>Positive:</strong> 40+ purposeful indexes on FKs and hot lookups (<code>server/db.js</code>), cursor-paginated activity feed, and a bounded connection pool with idle/connect timeouts.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><code>GET /api/issues</code> returns <em>every</em> issue with no LIMIT or pagination, plus a correlated subquery per row for <code>watcher_count</code> (<code>issues.js:97-121</code>). At 50k issues this is a multi-MB response computed on every Board/Backlog load. Comments, attachments and most list endpoints are similarly unbounded (fine per-issue, not for the global list).</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Add limit/offset (or keyset) pagination + total counts to the issues list; replace the correlated subquery with a <code>LEFT JOIN ... GROUP BY</code> or a lateral count.</td>
+                </tr>
+                <tr>
+                  <td>No caching anywhere: reports/dashboards recompute aggregates on demand per request; no ETag/Cache-Control on API responses; no Redis layer.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Cache report payloads briefly (30–60s in-memory or Redis) and add ETags to heavy GETs.</td>
+                </tr>
+                <tr>
+                  <td>Frontend is one bundle: zero <code>React.lazy</code> in <code>src/App.jsx</code> (204 lines, 25 pages) — every user downloads the wiki editor, automation builder, reports charts, etc. on first paint. MUI + all pages in a single chunk.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Route-level code splitting with <code>React.lazy</code>/<code>Suspense</code>; run <code>vite build</code> with bundle analysis and set a size budget.</td>
+                </tr>
+                <tr>
+                  <td>Mention processing loops re-fetch the same issue per mentioned email (<code>comments.js:55-68</code>) — a small N+1 that also fires notifications serially.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Fetch the issue once before the loop; batch notification inserts.</td>
+                </tr>
+                <tr>
+                  <td>Pool sized at <code>max: 10</code> (<code>db.js:4-9</code>) — appropriate for one instance, but undocumented and unconfigurable; horizontal scaling multiplies connections at Postgres.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Make pool size env-driven; plan PgBouncer when running &gt;2 instances. Add missing single-column indexes on <code>issues(status)</code> / <code>issues(assignee)</code> if board queries slow down.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="observability" class="section">
+          <h2>4 · Observability</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>All logging is bare <code>console.log/error</code> (server-wide). No log levels, no JSON structure, no request IDs — production triage would be grep-through-stdout.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Adopt <code>pino</code> with a request-ID middleware; log method, path, status, latency, user ID on every request.</td>
+                </tr>
+                <tr>
+                  <td>No error tracking: unhandled route errors are printed and forgotten (<code>errorHandler.js:8</code>); frontend <code>ErrorBoundary</code> renders a fallback but reports nothing.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Wire Sentry (or GlitchTip) on both Express and React; capture the error ID surfaced to users.</td>
+                </tr>
+                <tr>
+                  <td><code>GET /api/health</code> returns a static <code>{status:'ok'}</code> (<code>index.js:59-61</code>) without touching the database — a dead DB still reports healthy. No readiness vs. liveness distinction, no metrics endpoint.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Add <code>/api/health/ready</code> performing <code>SELECT 1</code> (+ pool stats), keep the static probe as liveness; expose Prometheus metrics via <code>prom-client</code>.</td>
+                </tr>
+                <tr>
+                  <td>Audit trail is unreliable: the <code>activity</code> table records the <em>assignee</em> as actor on issue create (<code>issues.js:240-241</code>), not the authenticated user, and uses text timestamps (§2). Security-relevant events (login failures, role changes, MFA toggles) are not audited at all.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Record <code>req.user.email</code> as actor everywhere; add an append-only audit log for auth/RBAC events.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="config" class="section">
+          <h2>5 · Config &amp; environment</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>No environment validation at startup and no <code>NODE_ENV</code> awareness anywhere in <code>server/</code>. Every secret has a working dev fallback (<code>config.js:1-5</code>), so a mis-deployed production instance boots happily on dev defaults — dev DB URL, dev JWT secret, permissive CORS.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Add a config validator (plain checks or <code>zod</code>/<code>envalid</code>) that hard-fails production boot when <code>JWT_SECRET</code>, <code>DATABASE_URL</code>, <code>CORS_ORIGIN</code>, or <code>APP_URL</code> are missing.</td>
+                </tr>
+                <tr>
+                  <td><code>.env.example</code> is incomplete: missing <code>JWT_SECRET</code>, <code>JWT_EXPIRES_IN</code>, <code>CORS_ORIGIN</code>, <code>TEST_DATABASE_URL</code>, <code>OAUTH_REDIRECT_BASE</code>, and the Google/GitHub OAuth client vars that <code>config.js</code> reads.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Sync <code>.env.example</code> with every variable <code>server/config.js</code> consumes, annotated required-in-prod vs optional.</td>
+                </tr>
+                <tr>
+                  <td>SMTP silently no-ops: with empty <code>SMTP_USER/PASS</code>, <code>sendMail()</code> logs the email body to console and returns <code>skipped</code> (<code>server/utils/mailer.js:42-51</code>). Invitations, digests, and password resets all "succeed" while delivering nothing — and the reset flow then leaks tokens in the API response (§1).</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>In production, treat unconfigured SMTP as a startup warning surfaced on the health endpoint and disable email-dependent flows explicitly rather than silently.</td>
+                </tr>
+                <tr>
+                  <td>Dev credentials committed: <code>DATABASE_URL</code> fallback embeds <code>jira_lite:jira_lite_dev</code> (<code>config.js:2</code>) matching <code>docker-compose.yml</code>. Acceptable for local dev, dangerous if the compose file is reused as a prod template.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Parameterize compose credentials via <code>${POSTGRES_PASSWORD}</code>; document that prod must use a secrets manager (or at least injected env), never the checked-in defaults.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="testing" class="section">
+          <h2>6 · Testing &amp; CI</h2>
+          <p><strong>Positive:</strong> ~596 test cases across 47 files — mocked-db unit suites in <code>server/__tests__/</code>, real-PostgreSQL integration suites with isolated schemas in <code>server/test/</code>, and component tests in <code>src/test/</code> (including <code>ErrorBoundary.test.jsx</code>).</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>No CI pipeline exists — no <code>.github/workflows</code>, no GitLab CI. Tests, lint, and build run only when a developer remembers to run them; nothing gates merges to <code>main</code>.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Add a CI workflow: install → lint → <code>vitest run</code> (with a Postgres service container for the integration suites) → <code>vite build</code>. Make it required on PRs.</td>
+                </tr>
+                <tr>
+                  <td>ESLint is currently broken: <code>npx eslint</code> crashes with <code>Cannot find module './xhtml'</code> from <code>acorn-jsx</code> — a corrupted <code>node_modules</code> install. Lint has effectively been off for the whole batch.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Delete <code>node_modules</code> + reinstall from lockfile (<code>npm ci</code>); CI (above) prevents silent recurrence.</td>
+                </tr>
+                <tr>
+                  <td>No end-to-end coverage: nothing exercises the real stack through a browser (login → create issue → comment → notification). The unit suites mock the DB, so wiring bugs (like the issue-key collision) escape.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Add a small Playwright smoke pack (5–10 golden paths) run in CI against the composed app.</td>
+                </tr>
+                <tr>
+                  <td>No coverage thresholds: the <code>test</code> block in <code>vite.config.js</code> configures jsdom/globals but no <code>coverage</code> gate — coverage can silently erode.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Enable v8 coverage with modest thresholds (e.g. 70% lines on <code>server/</code>) and ratchet up.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="tenancy" class="section">
+          <h2>7 · Multi-tenancy (JL-73)</h2>
+          <div class="warn"><b>Foundation only — not isolation</b> The JL-73 code itself is explicit: "full per-query row isolation … is an intentional follow-on" (<code>server/middleware/workspace.js:7-9</code>, <code>server/db.js:1022-1027</code>). Do not market or operate this build as multi-tenant.</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>No row isolation: <code>workspace_id</code> exists only on <code>projects</code> and <code>members</code> (nullable), and <em>no</em> issue/comment/sprint/report query filters by <code>req.workspaceId</code>. Every user in the deployment sees every workspace's issues, wiki pages, dashboards, and attachments. This is a guaranteed cross-tenant data leak the moment a second organization is onboarded.</td>
+                  <td><span class="sev sev-critical">Critical*</span></td>
+                  <td>Either (a) declare and enforce single-tenant: hide the workspace switcher, cap workspaces at 1; or (b) finish JL-73: propagate <code>workspace_id</code> to all tenant-owned tables, add <code>WHERE workspace_id = ?</code> to every query (or Postgres RLS with <code>SET app.workspace_id</code>), and add cross-tenant regression tests.</td>
+                </tr>
+                <tr>
+                  <td>The <code>X-Workspace-Id</code> header wins over the user's own membership with no validation: <code>pickWorkspaceId()</code> (<code>workspace.js:22-29,39-53</code>) accepts any positive integer from the client and never checks <code>workspace_members</code>. Any authenticated user can act "in" any workspace by setting a header.</td>
+                  <td><span class="sev sev-critical">Critical*</span></td>
+                  <td>After resolving the header, verify membership (<code>workspace_members</code> row for <code>req.user.email</code>) and reject with 403 otherwise — do this <em>before</em> any query uses <code>req.workspaceId</code>.</td>
+                </tr>
+                <tr>
+                  <td>Workspace roles and workspace-level RBAC are disjoint: <code>loadUserRoles</code> reads the global <code>members</code> table, not <code>workspace_members.role</code>, so an "Owner" of workspace B carries their workspace-A powers everywhere.</td>
+                  <td><span class="sev sev-high">High*</span></td>
+                  <td>When completing isolation, make <code>loadUserRoles</code> workspace-scoped (join on <code>req.workspaceId</code>).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p><em>*Severities apply to a multi-tenant deployment; for an enforced single-tenant install they downgrade to Low.</em></p>
+        </section>
+
+        <section id="frontend" class="section">
+          <h2>8 · Frontend production concerns</h2>
+          <p><strong>Positive:</strong> a real <code>ErrorBoundary</code> wraps the app (<code>src/components/ErrorBoundary.jsx</code>, used in <code>App.jsx</code>, with a test), <code>LoadingSkeleton</code> components exist, console noise is minimal (1 statement in <code>src/</code>), 403s surface as snackbars via a global event, and MUI provides a solid a11y baseline.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>Stored XSS via markdown preview (full detail in §1) — the single biggest frontend risk, compounded by localStorage tokens.</td>
+                  <td><span class="sev sev-critical">Critical</span></td>
+                  <td>Sanitize before <code>dangerouslySetInnerHTML</code>; audit <code>MentionText</code> and wiki rendering for the same pattern.</td>
+                </tr>
+                <tr>
+                  <td>No route-level code splitting (0 × <code>React.lazy</code>) — see §3.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Lazy-load pages; keep Board/Backlog eager, split Reports/Wiki/Automation/Settings.</td>
+                </tr>
+                <tr>
+                  <td>API base URL is implicitly same-origin: <code>client.js</code> fetches relative <code>/api/...</code> paths and <code>vite.config.js</code> proxies to <code>localhost:4000</code> in dev. Fine <em>if</em> production serves SPA + API behind one origin, but that requirement is nowhere documented, and the <code>VITE_API_URL</code> declared in <code>.env.example</code> is never read by any code.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Document the same-origin reverse-proxy requirement (see §9); either wire <code>VITE_API_URL</code> as an optional base or delete it from <code>.env.example</code>.</td>
+                </tr>
+                <tr>
+                  <td>Client-side form validation mirrors the weak server rules (6-char passwords, permissive email regex); several forms rely on server 400s for feedback.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Tighten alongside the server policy change; show inline field errors from the API's <code>error</code> payloads.</td>
+                </tr>
+                <tr>
+                  <td>Accessibility is untested: no automated a11y checks (axe/lighthouse) in the (nonexistent) CI; hand-rolled components (board drag/drop, mention autocomplete) need keyboard/screen-reader verification.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Add <code>vitest-axe</code>/Lighthouse CI on key pages; verify keyboard paths on Board and MentionInput.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="deployment" class="section">
+          <h2>9 · Deployment &amp; ops</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>No production deployment artifact exists: <code>docker-compose.yml</code> only runs Postgres; there is no Dockerfile for the app, and <code>server/index.js</code> never serves the built SPA (<code>express.static</code> absent). Nothing defines how <code>/dist</code> and the API reach users on one origin.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Add a multi-stage Dockerfile (build SPA → run node server) and a reverse-proxy config (nginx/Caddy) that serves <code>/dist</code> with SPA fallback, proxies <code>/api</code>, and terminates TLS. Extend compose with an <code>app</code> service for parity.</td>
+                </tr>
+                <tr>
+                  <td>No migrations-on-deploy story: schema DDL runs at app boot (§2), which breaks zero-downtime deploys (old code + new schema overlap is unmanaged) and races across replicas.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Run migrations as an explicit deploy step (job/init container) with an advisory lock; keep app boot schema-passive.</td>
+                </tr>
+                <tr>
+                  <td>Backups are manual/dev-grade: a <code>project-backup</code> helper exists in the repo tooling (source + <code>pg_dump</code> into <code>backups/</code>), which is a developer convenience — there is no scheduled production backup, retention policy, PITR (WAL archiving), or restore drill. Attachment files on local disk (§1) are not covered by <code>pg_dump</code> at all.</td>
+                  <td><span class="sev sev-high">High</span></td>
+                  <td>Nightly <code>pg_dump</code> (or managed-Postgres automated backups + PITR) with offsite retention; move attachments to object storage so files are durable; document and rehearse restore.</td>
+                </tr>
+                <tr>
+                  <td>No process supervision or zero-downtime mechanics: single <code>node server/index.js</code> (<code>package.json</code> "server" script), no PM2/systemd/k8s manifests, no rolling-deploy plan; SSE notification streams (<code>/api/notifications/stream</code>) and in-process webhook retries are lost on restart.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Run under a supervisor with health-checked rolling restarts; accept SSE reconnects (client already reconnects) and move webhook retries to a persistent queue when scaling out.</td>
+                </tr>
+                <tr>
+                  <td>No <code>engines</code> field in <code>package.json</code> and no <code>npm start</code>/<code>NODE_ENV=production</code> convention — the Node version and prod start command are tribal knowledge.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Pin <code>"engines": { "node": ">=20" }</code>, add <code>start</code> script, document in README.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="docs" class="section">
+          <h2>10 · Documentation &amp; DX</h2>
+          <p><strong>Positive:</strong> this Techdocs set (HLD/LLD/Audit) is genuinely grounded in the code; a live OpenAPI 3.0 spec is served at <code>/api/openapi.json</code> with an HTML viewer at <code>/api/docs</code> (<code>server/routes/docs.js</code> + <code>server/openapi.js</code>); CLAUDE.md doubles as an accurate architecture brief.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Finding</th><th>Severity</th><th>Action item</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>README is 46 lines — no production deployment, backup/restore, or configuration reference; onboarding beyond <code>npm run dev</code> is undocumented.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Add a "Deploying to production" section (env table, migration step, proxy layout, backup policy) once §9 lands.</td>
+                </tr>
+                <tr>
+                  <td><code>.env.example</code> gaps (§5) are also a DX problem — new devs won't discover MFA/OAuth/JWT knobs exist.</td>
+                  <td><span class="sev sev-medium">Medium</span></td>
+                  <td>Same fix as §5; keep <code>.env.example</code> the single source of truth for configuration.</td>
+                </tr>
+                <tr>
+                  <td>No runbook: nothing documents what to do when the DB is down, SMTP fails, or a webhook floods logs; no on-call playbook or SLO statement.</td>
+                  <td><span class="sev sev-low">Low</span></td>
+                  <td>Write a one-page ops runbook alongside the observability work in §4.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="top10" class="section">
+          <h2>Top 10 must-do before production</h2>
+          <p>Ordered by risk-reduction per unit of effort. Items 1–4 are hard blockers.</p>
+          <ol class="toplist">
+            <li><strong>Kill the JWT secret fallback and add fail-fast env validation.</strong> Remove the default in <code>server/config.js:3</code>; refuse to boot in production without <code>JWT_SECRET</code>, <code>CORS_ORIGIN</code>, and a real <code>DATABASE_URL</code>; sync <code>.env.example</code>.</li>
+            <li><strong>Fix the stored XSS in markdown rendering.</strong> Escape/sanitize before <code>dangerouslySetInnerHTML</code> in <code>RichTextEditor.jsx</code> (and audit wiki/mention rendering) — currently one malicious issue description compromises every viewer's localStorage token.</li>
+            <li><strong>Replace <code>COUNT(*)+1</code> issue-key generation.</strong> Atomic per-project counter on <code>projects</code>; today any issue delete bricks issue creation for that project (unique-key collision) and concurrent creates race.</li>
+            <li><strong>Add HTTP hardening: helmet + rate limiting + brute-force lockout.</strong> Strict limits on <code>/api/auth/*</code> (login, reset, MFA), sane global limits, security headers, and an explicit CORS allowlist.</li>
+            <li><strong>Introduce DB transactions for multi-step writes.</strong> A <code>withTransaction()</code> helper in <code>server/db.js</code>, applied first to issue create, signup/onboarding, import commit, and wiki save-with-version.</li>
+            <li><strong>Adopt a real migration tool and stop auto-seeding.</strong> Move the 1,085-line boot DDL into versioned migrations run at deploy time; gate <code>seedDatabase()</code> out of production; <code>process.exit(1)</code> on init failure.</li>
+            <li><strong>Decide the tenancy story and enforce it.</strong> Single-tenant: lock to one workspace and hide the switcher. Multi-tenant: validate <code>X-Workspace-Id</code> membership, scope every query by <code>workspace_id</code> (or RLS), and add cross-tenant tests. Do not onboard a second organization before this.</li>
+            <li><strong>Build the deployment artifact.</strong> Multi-stage Dockerfile, reverse proxy serving <code>/dist</code> + proxying <code>/api</code> over HTTPS, an <code>app</code> service in compose, pinned Node engines, and automated DB + attachment backups with a rehearsed restore.</li>
+            <li><strong>Stand up observability.</strong> pino structured logs with request IDs, Sentry on both tiers, a DB-checking readiness endpoint, and an errorHandler that preserves status codes and emits error IDs.</li>
+            <li><strong>Add CI and repair lint.</strong> Reinstall to fix the acorn-jsx ESLint crash, then a required pipeline: lint → 596-case vitest suite (with Postgres service) → build → (later) Playwright smoke pack. Fix the "Unknown" comment author by deriving authorship from <code>req.user</code> on the way through.</li>
+          </ol>
+          <div class="note"><b>Sequencing suggestion</b> Items 1–4 are each &lt;1 day and remove the exploitable surface. Items 5–7 protect data and take the bulk of the effort. Items 8–10 make the system operable and keep it healthy. With one engineer focused, a hardened single-tenant production deployment is realistic in 2–4 weeks; true multi-tenancy (item 7b) is a separate project.</div>
+        </section>
+
+        <footer class="doc-footer">
+          <span>ECM JIRA Clone — Production-Readiness Analysis</span>
+          <span>Grounded in branch integration/JL-batch-1.</span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Scrollspy: highlight the sidebar link for the section in view.
+    (function () {
+      const links = Array.from(document.querySelectorAll('.side-nav a[href^="#"]'));
+      const map = new Map();
+      links.forEach((l) => { const id = l.getAttribute('href').slice(1); const el = document.getElementById(id); if (el) map.set(el, l); });
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            links.forEach((l) => l.classList.remove('active'));
+            const active = map.get(e.target);
+            if (active) active.classList.add('active');
+          }
+        });
+      }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+      map.forEach((_l, el) => obs.observe(el));
+      document.querySelectorAll('.side-nav a[href^="#"]').forEach((a) =>
+        a.addEventListener('click', () => document.querySelector('.side-nav').classList.remove('open')));
+    })();
+  </script>
+</body>
+</html>

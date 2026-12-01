@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ECM JIRA Clone — Module Roadmap</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --surface: #ffffff; --text: #172b4d; --muted: #5e6c84;
+    --primary: #0052cc; --primary-light: #deebff; --border: #dfe1e6;
+    --green: #00875a; --green-bg: #e3fcef; --amber: #ff991f; --amber-bg: #fffae6;
+    --red: #de350b; --red-bg: #ffebe6; --purple: #6554c0; --purple-bg: #eae6ff;
+    --teal: #00b8d9; --teal-bg: #e6fcff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 15px; margin-bottom: 32px; }
+  .phase-bar { display: flex; gap: 8px; margin-bottom: 32px; flex-wrap: wrap; }
+  .phase-chip { padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: default; }
+  .phase-1 { background: var(--green-bg); color: var(--green); }
+  .phase-2 { background: var(--primary-light); color: var(--primary); }
+  .phase-3 { background: var(--purple-bg); color: var(--purple); }
+  .theme-section { margin-bottom: 40px; }
+  .theme-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+  .theme-badge { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; font-weight: 700; font-size: 16px; color: #fff; flex-shrink: 0; }
+  .theme-badge.core { background: var(--primary); }
+  .theme-badge.collab { background: var(--green); }
+  .theme-badge.analytics { background: var(--purple); }
+  .theme-badge.devops { background: var(--teal); }
+  .theme-header h2 { font-size: 20px; }
+  .theme-desc { color: var(--muted); font-size: 14px; margin-left: auto; }
+  .task-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .task-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; transition: box-shadow .15s; }
+  .task-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+  .task-card h3 { font-size: 15px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .task-card .desc { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .task-card ul { font-size: 13px; padding-left: 18px; margin-bottom: 12px; }
+  .task-card ul li { margin-bottom: 3px; }
+  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-impact { background: var(--primary-light); color: var(--primary); }
+  .badge-effort { background: var(--amber-bg); color: #974f0c; }
+  .badge-ratio { background: var(--green-bg); color: var(--green); }
+  .badge-phase { font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+  .p1 { background: var(--green-bg); color: var(--green); }
+  .p2 { background: var(--primary-light); color: var(--primary); }
+  .p3 { background: var(--purple-bg); color: var(--purple); }
+  .num { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .summary { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; margin-bottom: 40px; }
+  .summary h2 { font-size: 18px; margin-bottom: 12px; }
+  .stat-row { display: flex; gap: 24px; flex-wrap: wrap; }
+  .stat { text-align: center; }
+  .stat .val { font-size: 32px; font-weight: 700; color: var(--primary); }
+  .stat .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; background: #fafbfc; border-bottom: 2px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .roadmap-table { margin-top: 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>ECM JIRA Clone — Module Roadmap</h1>
+  <p class="subtitle">30 new modules across 4 themes, organized into 3 implementation phases</p>
+
+  <div class="phase-bar">
+    <span class="phase-chip phase-1">Phase 1 — Quick Wins (7 modules)</span>
+    <span class="phase-chip phase-2">Phase 2 — Core Gaps (7 modules)</span>
+    <span class="phase-chip phase-3">Phase 3 — Differentiation (9 modules)</span>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary">
+    <h2>At a Glance</h2>
+    <div class="stat-row">
+      <div class="stat"><div class="val">30</div><div class="label">Total Modules</div></div>
+      <div class="stat"><div class="val">4</div><div class="label">Themes</div></div>
+      <div class="stat"><div class="val">3</div><div class="label">Phases</div></div>
+      <div class="stat"><div class="val">13</div><div class="label">Existing Modules</div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- THEME 1: CORE PROJECT MANAGEMENT           -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="theme-section">
+    <div class="theme-header">
+      <span class="theme-badge core">1</span>
+      <h2>Core Project Management</h2>
+      <span class="theme-desc">10 modules — foundational features every PM tool needs</span>
+    </div>
+    <div class="task-grid">
+
+      <div class="task-card">
+        <h3><span class="num">#1</span> Sub-tasks</h3>
+        <p class="desc">Parent-child issue hierarchy with progress roll-up.</p>
+        <ul>
+          <li>Add <code>parent_id</code> column to issues table</li>
+          <li>Sub-task list on parent issue with inline status toggle</li>
+          <li>Progress bar showing % completed sub-tasks</li>
+          <li>Inherit sprint/project from parent by default</li>
+          <li>Prevent closing parent with open sub-tasks</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 5</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.67</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#2</span> Labels / Tags</h3>
+        <p class="desc">Color-coded labels for cross-cutting issue categorization.</p>
+        <ul>
+          <li>Labels table + issue_labels junction table</li>
+          <li>Multi-select label picker in create/edit forms</li>
+          <li>Color-coded chips on board cards and backlog</li>
+          <li>JQL filter support: <code>label = "frontend"</code></li>
+          <li>Bulk label assignment from backlog</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 2</span>
+          <span class="badge badge-ratio">Ratio: 2.00</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#3</span> Attachments / File Uploads</h3>
+        <p class="desc">Upload, preview, and manage file attachments on issues.</p>
+        <ul>
+          <li>Drag-and-drop + click-to-upload on issue detail</li>
+          <li>Image preview/thumbnail; generic icon for others</li>
+          <li>Storage backend (local disk or S3-compatible)</li>
+          <li>Paste-from-clipboard for screenshots</li>
+          <li>Attachment list with download/delete</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 5</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.67</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#4</span> Issue Linking</h3>
+        <p class="desc">Typed relationships: blocks, duplicates, relates to.</p>
+        <ul>
+          <li>issue_links table with typed relationships</li>
+          <li>Link creation dialog with issue search</li>
+          <li>Linked issues panel on issue detail</li>
+          <li>Visual blocked indicator on board cards</li>
+          <li>Cascade notifications on blocker resolution</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.33</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#5</span> Time Tracking</h3>
+        <p class="desc">Estimation, work logging, remaining time with reports.</p>
+        <ul>
+          <li>Add estimate/spent/remaining fields to issues</li>
+          <li>Backend /api/worklogs CRUD routes</li>
+          <li>Time tracking progress bar on issue detail</li>
+          <li>Sprint/user-level time reports</li>
+          <li>Integration with Reports page burndown</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.33</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#6</span> Watchers</h3>
+        <p class="desc">Subscribe to issues without being the assignee.</p>
+        <ul>
+          <li>issue_watchers table; Watch/Unwatch toggle</li>
+          <li>Watcher count badge on issue cards</li>
+          <li>Auto-watch on create/comment/assign</li>
+          <li>Watcher list management for admins</li>
+          <li>Feeds into notification system</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 2</span>
+          <span class="badge badge-ratio">Ratio: 1.50</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#7</span> Custom Fields</h3>
+        <p class="desc">Project-scoped custom field definitions (text, dropdown, date).</p>
+        <ul>
+          <li>Admin UI for field definitions</li>
+          <li>EAV storage: custom_fields + issue_custom_field_values</li>
+          <li>Dynamic rendering in create/edit forms</li>
+          <li>Display in issue detail sidebar</li>
+          <li>Filterable via JQL extension</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 5</span>
+          <span class="badge badge-ratio">Ratio: 0.80</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#8</span> Automation Rules</h3>
+        <p class="desc">WHEN-IF-THEN rule engine for workflow automation.</p>
+        <ul>
+          <li>Rule builder: trigger + condition + action</li>
+          <li>Triggers: status changed, comment added, sprint events</li>
+          <li>Actions: transition, assign, comment, notify</li>
+          <li>Project-scoped with enable/disable toggle</li>
+          <li>Execution log with success/failure tracking</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 5</span>
+          <span class="badge badge-ratio">Ratio: 0.80</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#9</span> Bulk Operations</h3>
+        <p class="desc">Multi-select and batch update from backlog/board.</p>
+        <ul>
+          <li>Checkbox multi-select on backlog and filter results</li>
+          <li>Bulk toolbar: change status, assignee, priority, sprint</li>
+          <li>Bulk delete with confirmation</li>
+          <li>Bulk move to another project</li>
+          <li>Preview affected count before execution</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.00</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#10</span> Import / Export</h3>
+        <p class="desc">CSV/JSON import-export with column mapping wizard.</p>
+        <ul>
+          <li>CSV/JSON export with configurable field selection</li>
+          <li>CSV import with column mapping and dry-run preview</li>
+          <li>Full project export as JSON archive</li>
+          <li>JIRA Cloud XML import for migration</li>
+          <li>Scheduled export option (weekly backup)</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 2</span>
+          <span class="badge badge-ratio">Ratio: 2.00</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- THEME 2: COLLABORATION & COMMUNICATION     -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="theme-section">
+    <div class="theme-header">
+      <span class="theme-badge collab">2</span>
+      <h2>Collaboration & Communication</h2>
+      <span class="theme-desc">8 modules — team communication and shared workflows</span>
+    </div>
+    <div class="task-grid">
+
+      <div class="task-card">
+        <h3><span class="num">#11</span> @Mentions</h3>
+        <p class="desc">Tag members in comments with autocomplete dropdown.</p>
+        <ul>
+          <li>Autocomplete triggered by @ in RichTextEditor</li>
+          <li>Mentioned users receive notification + email</li>
+          <li>Clickable mention chips linking to profile</li>
+          <li>Distinct styling for mentions in rendered text</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 5</span>
+          <span class="badge badge-effort">Effort: 2</span>
+          <span class="badge badge-ratio">Ratio: 2.50</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#12</span> Notifications System</h3>
+        <p class="desc">In-app bell + email digests for all project events.</p>
+        <ul>
+          <li>Bell icon with unread count badge in Topbar</li>
+          <li>Notification dropdown with mark-as-read</li>
+          <li>Per-user preferences (in-app, email, off per event)</li>
+          <li>Email digest (daily/weekly) via Nodemailer</li>
+          <li>WebSocket/SSE push for real-time delivery</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 5</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.67</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#13</span> Watch / Follow Issues</h3>
+        <p class="desc">Subscribe to issues/epics for targeted update notifications.</p>
+        <ul>
+          <li>Watch/Unwatch toggle on issue detail</li>
+          <li>Watchers list with avatar display</li>
+          <li>Auto-watch on create, comment, or assign</li>
+          <li>Bulk watch/unwatch from backlog/board</li>
+          <li>Integrates with notification system</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 2</span>
+          <span class="badge badge-ratio">Ratio: 2.00</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#14</span> Team Activity Feed</h3>
+        <p class="desc">Filterable real-time timeline of all project activity.</p>
+        <ul>
+          <li>Dedicated feed page + embeddable dashboard widget</li>
+          <li>Filter by member, event type, date range</li>
+          <li>Grouped entries for batch operations</li>
+          <li>Infinite scroll with cursor-based pagination</li>
+          <li>Avatar + timestamp + diff-style rendering</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 2</span>
+          <span class="badge badge-ratio">Ratio: 2.00</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#15</span> Approval Workflows</h3>
+        <p class="desc">Gate issue transitions behind required approvals.</p>
+        <ul>
+          <li>Configurable approval rules per transition</li>
+          <li>Approve/Reject buttons with optional comment</li>
+          <li>Approval status indicators on board cards</li>
+          <li>Approval history in issue timeline</li>
+          <li>Notification triggers on approval requests</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.33</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#16</span> Shared Dashboards</h3>
+        <p class="desc">Saveable team/project dashboards with sharing controls.</p>
+        <ul>
+          <li>Dashboard builder with drag-and-drop widgets</li>
+          <li>Save named dashboards (private/team/project)</li>
+          <li>Widget configuration (filters, date ranges, chart types)</li>
+          <li>"Set as default" per user</li>
+          <li>Share via URL with read-only access</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 4</span>
+          <span class="badge badge-ratio">Ratio: 0.75</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#17</span> Webhook Integrations</h3>
+        <p class="desc">Outbound hooks to Slack, Teams, custom endpoints.</p>
+        <ul>
+          <li>Admin UI to register webhook URLs with event filters</li>
+          <li>Pre-built templates for Slack/Teams messages</li>
+          <li>Retry logic with exponential backoff</li>
+          <li>Webhook delivery log with status codes</li>
+          <li>HMAC signing for payload verification</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.00</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#18</span> Project Wiki / Knowledge Pages</h3>
+        <p class="desc">Lightweight Confluence-style documentation pages.</p>
+        <ul>
+          <li>Hierarchical page tree per project</li>
+          <li>Rich text editor with image uploads</li>
+          <li>Page versioning with diff view</li>
+          <li>Bidirectional issue-page linking</li>
+          <li>Full-text search across all pages</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 5</span>
+          <span class="badge badge-ratio">Ratio: 0.60</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- THEME 3: ANALYTICS & REPORTING             -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="theme-section">
+    <div class="theme-header">
+      <span class="theme-badge analytics">3</span>
+      <h2>Analytics & Reporting</h2>
+      <span class="theme-desc">6 modules — data-driven insights and forecasting</span>
+    </div>
+    <div class="task-grid">
+
+      <div class="task-card">
+        <h3><span class="num">#19</span> Burndown / Burnup Charts</h3>
+        <p class="desc">Sprint progress vs ideal trend line visualization.</p>
+        <ul>
+          <li>Burndown with ideal vs actual remaining work</li>
+          <li>Burnup showing scope changes mid-sprint</li>
+          <li>Configurable by story points, count, or time</li>
+          <li>Hover tooltips with daily breakdown</li>
+          <li>Export as PNG/PDF for stakeholders</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 5</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.67</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#20</span> Cumulative Flow Diagram</h3>
+        <p class="desc">Status distribution over time for bottleneck detection.</p>
+        <ul>
+          <li>Stacked area chart with one band per status</li>
+          <li>Configurable date range and granularity</li>
+          <li>Visual bottleneck and queue indicators</li>
+          <li>Filter by assignee, label, issue type</li>
+          <li>Derived metrics: average lead time, WIP</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.33</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#21</span> Cycle Time Analytics</h3>
+        <p class="desc">Lead/cycle time scatter plots, histograms, percentiles.</p>
+        <ul>
+          <li>Scatter plot with rolling average trend line</li>
+          <li>Histogram with 50th/85th/95th percentiles</li>
+          <li>Breakdown by type, priority, assignee</li>
+          <li>Lead time vs cycle time comparison</li>
+          <li>SLA-style threshold lines</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 5</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.67</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#22</span> SLA Tracking & Alerts</h3>
+        <p class="desc">Response/resolution time rules with escalation alerts.</p>
+        <ul>
+          <li>Define SLA policies per issue type and priority</li>
+          <li>Real-time countdown timers on issue cards</li>
+          <li>Dashboard widget for SLA compliance rate</li>
+          <li>Auto-escalation on breach/approaching breach</li>
+          <li>Historical SLA compliance reporting</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 4</span>
+          <span class="badge badge-ratio">Ratio: 1.00</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#23</span> Capacity Planning</h3>
+        <p class="desc">Team availability calendar + load balancing per member.</p>
+        <ul>
+          <li>Per-member availability calendar</li>
+          <li>Sprint capacity = available hours x focus factor</li>
+          <li>Visual load bar: allocated vs available</li>
+          <li>Historical accuracy tracking</li>
+          <li>"What-if" simulator for sprint planning</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 4</span>
+          <span class="badge badge-ratio">Ratio: 1.00</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#24</span> OKR / Goal Tracking</h3>
+        <p class="desc">Link work to objectives with auto-progress tracking.</p>
+        <ul>
+          <li>Create Objectives with measurable Key Results</li>
+          <li>Link issues/epics to Key Results</li>
+          <li>OKR tree view (company > team > individual)</li>
+          <li>Quarterly review dashboard</li>
+          <li>Alignment report: % work linked to OKR</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 4</span>
+          <span class="badge badge-ratio">Ratio: 0.75</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- THEME 4: DEVOPS & ADVANCED                 -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section class="theme-section">
+    <div class="theme-header">
+      <span class="theme-badge devops">4</span>
+      <h2>DevOps & Advanced</h2>
+      <span class="theme-desc">6 modules — developer integrations and platform capabilities</span>
+    </div>
+    <div class="task-grid">
+
+      <div class="task-card">
+        <h3><span class="num">#25</span> Git Integration</h3>
+        <p class="desc">Auto-link branches, PRs, commits via issue key.</p>
+        <ul>
+          <li>Webhook receiver for GitHub/GitLab/Bitbucket</li>
+          <li>Auto-link on branch/commit with issue key</li>
+          <li>Development panel on issue detail</li>
+          <li>Auto-transition on PR open/merge</li>
+          <li>Repository connection management</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 5</span>
+          <span class="badge badge-effort">Effort: 4</span>
+          <span class="badge badge-ratio">Ratio: 1.25</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#26</span> CI/CD Pipeline Status</h3>
+        <p class="desc">Build/deploy status badges on linked issues.</p>
+        <ul>
+          <li>Webhook ingestion for build events</li>
+          <li>Build status badge on issue cards/detail</li>
+          <li>Pipeline dashboard with pass/fail history</li>
+          <li>Deployment tracker (staging/production)</li>
+          <li>Failed build alerts as issue comments</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 4</span>
+          <span class="badge badge-ratio">Ratio: 1.00</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#27</span> Release Management</h3>
+        <p class="desc">Named versions, release notes, readiness dashboard.</p>
+        <ul>
+          <li>Create/manage releases with target dates</li>
+          <li>Assign issues to releases; track progress</li>
+          <li>Readiness dashboard: open blockers, failing builds</li>
+          <li>Auto-generated release notes by issue type</li>
+          <li>Release history timeline with drill-down</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.33</span>
+          <span class="badge badge-phase p2">Phase 2</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#28</span> API Docs (Swagger)</h3>
+        <p class="desc">Auto-generated OpenAPI docs at /api/docs.</p>
+        <ul>
+          <li>OpenAPI 3.0 spec from route definitions</li>
+          <li>Swagger UI with try-it-out capability</li>
+          <li>JWT auth flow documented</li>
+          <li>Request/response schema examples</li>
+          <li>API versioning support</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 2</span>
+          <span class="badge badge-ratio">Ratio: 1.50</span>
+          <span class="badge badge-phase p1">Phase 1</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#29</span> Webhooks & Event System</h3>
+        <p class="desc">Event bus with signed payloads, retry, delivery log.</p>
+        <ul>
+          <li>Admin UI for webhook endpoint registration</li>
+          <li>Signed payloads (HMAC) with retry logic</li>
+          <li>Delivery log with manual replay</li>
+          <li>Pre-built Slack/Discord/Teams templates</li>
+          <li>Rate limiting and circuit breaker</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 4</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.33</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+      <div class="task-card">
+        <h3><span class="num">#30</span> Mobile Responsive</h3>
+        <p class="desc">Responsive layouts for all pages on tablet/mobile.</p>
+        <ul>
+          <li>Responsive breakpoints for sidebar collapse</li>
+          <li>Touch-friendly drag-and-drop on board</li>
+          <li>Mobile-optimized issue detail view</li>
+          <li>Bottom navigation for key actions</li>
+          <li>PWA support for offline access</li>
+        </ul>
+        <div class="meta">
+          <span class="badge badge-impact">Impact: 3</span>
+          <span class="badge badge-effort">Effort: 3</span>
+          <span class="badge badge-ratio">Ratio: 1.00</span>
+          <span class="badge badge-phase p3">Phase 3</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- PRIORITY TABLE                              -->
+  <!-- ═══════════════════════════════════════════ -->
+  <div class="roadmap-table">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Module</th>
+          <th>Theme</th>
+          <th>Impact</th>
+          <th>Effort</th>
+          <th>Ratio</th>
+          <th>Phase</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>11</td><td>@Mentions</td><td>Collaboration</td><td>5</td><td>2</td><td>2.50</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>2</td><td>Labels / Tags</td><td>Core PM</td><td>4</td><td>2</td><td>2.00</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>10</td><td>Import / Export</td><td>Core PM</td><td>4</td><td>2</td><td>2.00</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>13</td><td>Watch / Follow</td><td>Collaboration</td><td>4</td><td>2</td><td>2.00</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>14</td><td>Team Activity Feed</td><td>Collaboration</td><td>4</td><td>2</td><td>2.00</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>6</td><td>Watchers</td><td>Core PM</td><td>3</td><td>2</td><td>1.50</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>28</td><td>API Docs (Swagger)</td><td>DevOps</td><td>3</td><td>2</td><td>1.50</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>1</td><td>Sub-tasks</td><td>Core PM</td><td>5</td><td>3</td><td>1.67</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>3</td><td>Attachments</td><td>Core PM</td><td>5</td><td>3</td><td>1.67</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>12</td><td>Notifications</td><td>Collaboration</td><td>5</td><td>3</td><td>1.67</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>19</td><td>Burndown Charts</td><td>Analytics</td><td>5</td><td>3</td><td>1.67</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>4</td><td>Issue Linking</td><td>Core PM</td><td>4</td><td>3</td><td>1.33</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>5</td><td>Time Tracking</td><td>Core PM</td><td>4</td><td>3</td><td>1.33</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>20</td><td>Cumulative Flow</td><td>Analytics</td><td>4</td><td>3</td><td>1.33</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>27</td><td>Release Management</td><td>DevOps</td><td>4</td><td>3</td><td>1.33</td><td><span class="badge p2">Phase 2</span></td></tr>
+        <tr><td>9</td><td>Bulk Operations</td><td>Core PM</td><td>3</td><td>3</td><td>1.00</td><td><span class="badge p1">Phase 1</span></td></tr>
+        <tr><td>25</td><td>Git Integration</td><td>DevOps</td><td>5</td><td>4</td><td>1.25</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>21</td><td>Cycle Time Analytics</td><td>Analytics</td><td>5</td><td>3</td><td>1.67</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>15</td><td>Approval Workflows</td><td>Collaboration</td><td>4</td><td>3</td><td>1.33</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>29</td><td>Webhooks & Events</td><td>DevOps</td><td>4</td><td>3</td><td>1.33</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>22</td><td>SLA Tracking</td><td>Analytics</td><td>4</td><td>4</td><td>1.00</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>23</td><td>Capacity Planning</td><td>Analytics</td><td>4</td><td>4</td><td>1.00</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>26</td><td>CI/CD Pipeline</td><td>DevOps</td><td>4</td><td>4</td><td>1.00</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>30</td><td>Mobile Responsive</td><td>DevOps</td><td>3</td><td>3</td><td>1.00</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>7</td><td>Custom Fields</td><td>Core PM</td><td>4</td><td>5</td><td>0.80</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>8</td><td>Automation Rules</td><td>Core PM</td><td>4</td><td>5</td><td>0.80</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>16</td><td>Shared Dashboards</td><td>Collaboration</td><td>3</td><td>4</td><td>0.75</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>24</td><td>OKR / Goal Tracking</td><td>Analytics</td><td>3</td><td>4</td><td>0.75</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>17</td><td>Webhook Integrations</td><td>Collaboration</td><td>3</td><td>3</td><td>1.00</td><td><span class="badge p3">Phase 3</span></td></tr>
+        <tr><td>18</td><td>Project Wiki</td><td>Collaboration</td><td>3</td><td>5</td><td>0.60</td><td><span class="badge p3">Phase 3</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    ECM JIRA Clone — Module Roadmap &bull; Generated 2026-03-10 &bull; 30 modules across 4 themes
+  </div>
+
+</div>
+</body>
+</html>

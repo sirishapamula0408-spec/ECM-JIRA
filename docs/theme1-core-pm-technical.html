@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Theme 1: Core Project Management Modules — Technical Design &amp; Test Scenarios</title>
+  <style>
+    :root {
+      --blue-900: #091e42;
+      --blue-800: #0747a6;
+      --blue-700: #0052cc;
+      --blue-600: #0065ff;
+      --blue-500: #2684ff;
+      --blue-100: #deebff;
+      --blue-50: #f0f4ff;
+      --neutral-900: #172b4d;
+      --neutral-700: #344563;
+      --neutral-500: #5e6c84;
+      --neutral-300: #b3bac5;
+      --neutral-200: #dfe1e6;
+      --neutral-100: #f4f5f7;
+      --neutral-50: #fafbfc;
+      --green-700: #006644;
+      --green-100: #e3fcef;
+      --red-700: #bf2600;
+      --red-100: #ffebe6;
+      --yellow-700: #ff8b00;
+      --yellow-100: #fff7e6;
+      --purple-700: #403294;
+      --purple-100: #eae6ff;
+      --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      --font-mono: 'SFMono-Medium', 'SF Mono', 'Segoe UI Mono', 'Roboto Mono', 'Ubuntu Mono', Menlo, Consolas, monospace;
+      --border-radius: 4px;
+      --shadow-sm: 0 1px 2px rgba(9,30,66,0.08);
+      --shadow-md: 0 4px 8px rgba(9,30,66,0.1), 0 0 1px rgba(9,30,66,0.12);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: var(--font-body);
+      color: var(--neutral-900);
+      background: var(--neutral-50);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    /* Header */
+    .doc-header {
+      background: linear-gradient(135deg, var(--blue-800) 0%, var(--blue-700) 100%);
+      color: #fff;
+      padding: 48px 0 40px;
+      border-bottom: 4px solid var(--blue-600);
+    }
+    .doc-header .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 32px;
+    }
+    .doc-header .breadcrumb {
+      font-size: 13px;
+      opacity: 0.8;
+      margin-bottom: 12px;
+      letter-spacing: 0.3px;
+    }
+    .doc-header h1 {
+      font-size: 32px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      letter-spacing: -0.5px;
+    }
+    .doc-header .subtitle {
+      font-size: 16px;
+      opacity: 0.9;
+      font-weight: 400;
+    }
+    .doc-header .meta {
+      margin-top: 20px;
+      display: flex;
+      gap: 24px;
+      font-size: 13px;
+      opacity: 0.85;
+    }
+    .doc-header .meta span { display: flex; align-items: center; gap: 6px; }
+
+    /* Layout */
+    .page-layout {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 40px;
+    }
+
+    /* Sidebar / TOC */
+    .toc {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+      max-height: calc(100vh - 48px);
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid var(--neutral-200);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .toc h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--neutral-500);
+      margin-bottom: 14px;
+      font-weight: 700;
+    }
+    .toc ol {
+      list-style: none;
+      counter-reset: toc-counter;
+    }
+    .toc > ol > li {
+      counter-increment: toc-counter;
+      margin-bottom: 6px;
+    }
+    .toc > ol > li > a::before {
+      content: counter(toc-counter) ". ";
+      color: var(--neutral-300);
+      font-weight: 600;
+    }
+    .toc a {
+      color: var(--neutral-700);
+      text-decoration: none;
+      font-size: 13.5px;
+      display: block;
+      padding: 4px 8px;
+      border-radius: var(--border-radius);
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc a:hover {
+      background: var(--blue-50);
+      color: var(--blue-700);
+    }
+    .toc .toc-sub {
+      list-style: none;
+      padding-left: 16px;
+      margin-top: 2px;
+    }
+    .toc .toc-sub a {
+      font-size: 12.5px;
+      color: var(--neutral-500);
+      padding: 2px 8px;
+    }
+
+    /* Main content */
+    .content { min-width: 0; }
+
+    /* Module section */
+    .module-section {
+      background: #fff;
+      border: 1px solid var(--neutral-200);
+      border-radius: 8px;
+      margin-bottom: 32px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .module-header {
+      background: var(--blue-50);
+      border-bottom: 1px solid var(--neutral-200);
+      padding: 20px 28px;
+    }
+    .module-header h2 {
+      font-size: 22px;
+      color: var(--blue-800);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .module-num {
+      background: var(--blue-700);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .module-body { padding: 28px; }
+
+    /* Section headings inside modules */
+    .module-body h3 {
+      font-size: 17px;
+      color: var(--blue-800);
+      margin: 28px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--blue-100);
+      font-weight: 600;
+    }
+    .module-body h3:first-child { margin-top: 0; }
+
+    .module-body h4 {
+      font-size: 14px;
+      color: var(--neutral-700);
+      margin: 18px 0 8px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Code blocks */
+    pre {
+      background: var(--neutral-900);
+      color: #e6e8eb;
+      padding: 18px 20px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 10px 0 16px;
+    }
+    pre .kw { color: #c792ea; }
+    pre .str { color: #c3e88d; }
+    pre .cm { color: #697098; font-style: italic; }
+    pre .type { color: #ffcb6b; }
+    pre .num { color: #f78c6c; }
+
+    code {
+      background: var(--neutral-100);
+      color: var(--red-700);
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    pre code {
+      background: none;
+      color: inherit;
+      padding: 0;
+    }
+
+    /* API endpoint blocks */
+    .endpoint {
+      background: var(--neutral-50);
+      border: 1px solid var(--neutral-200);
+      border-radius: 6px;
+      margin: 10px 0 16px;
+      overflow: hidden;
+    }
+    .endpoint-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--neutral-200);
+      background: #fff;
+    }
+    .method {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      letter-spacing: 0.5px;
+    }
+    .method-get { background: var(--green-100); color: var(--green-700); }
+    .method-post { background: var(--blue-100); color: var(--blue-800); }
+    .method-put { background: var(--yellow-100); color: var(--yellow-700); }
+    .method-patch { background: var(--purple-100); color: var(--purple-700); }
+    .method-delete { background: var(--red-100); color: var(--red-700); }
+    .endpoint-path {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--neutral-900);
+      font-weight: 500;
+    }
+    .endpoint-body { padding: 14px 16px; font-size: 13.5px; }
+    .endpoint-body p { margin-bottom: 8px; color: var(--neutral-700); }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 16px;
+      font-size: 13.5px;
+    }
+    table th {
+      background: var(--neutral-100);
+      color: var(--neutral-700);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--neutral-200);
+    }
+    table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--neutral-200);
+      vertical-align: top;
+    }
+    table tr:last-child td { border-bottom: none; }
+    table tr:hover td { background: var(--neutral-50); }
+
+    /* Priority badges */
+    .priority {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      letter-spacing: 0.3px;
+    }
+    .priority-p1 { background: var(--red-100); color: var(--red-700); }
+    .priority-p2 { background: var(--yellow-100); color: var(--yellow-700); }
+    .priority-p3 { background: var(--blue-100); color: var(--blue-800); }
+
+    /* Paragraphs and lists */
+    .module-body p { margin-bottom: 10px; color: var(--neutral-700); }
+    .module-body ul, .module-body ol { margin: 8px 0 14px 20px; color: var(--neutral-700); }
+    .module-body li { margin-bottom: 4px; }
+
+    /* Info callout */
+    .callout {
+      border-left: 4px solid var(--blue-500);
+      background: var(--blue-50);
+      padding: 14px 18px;
+      border-radius: 0 6px 6px 0;
+      margin: 14px 0;
+      font-size: 13.5px;
+      color: var(--neutral-700);
+    }
+    .callout strong { color: var(--blue-800); }
+
+    /* Test scenario section title */
+    .test-header {
+      background: var(--green-100);
+      border-bottom: 2px solid #b5d9c8;
+      padding: 12px 28px;
+      margin-top: 0;
+    }
+    .test-header h3 {
+      color: var(--green-700) !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      font-size: 15px !important;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .page-layout { grid-template-columns: 1fr; }
+      .toc { position: static; max-height: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="doc-header">
+  <div class="container">
+    <div class="breadcrumb">ECM JIRA Clone &rsaquo; Documentation &rsaquo; Technical Design</div>
+    <h1>Theme 1: Core Project Management Modules</h1>
+    <p class="subtitle">Technical Design &amp; Test Scenarios</p>
+    <div class="meta">
+      <span>Version 1.0</span>
+      <span>Last updated: 2026-03-11</span>
+      <span>Stack: React 19 + Vite + MUI | Express 5 + SQLite | JWT Auth</span>
+    </div>
+  </div>
+</header>
+
+<div class="page-layout">
+
+  <!-- Table of Contents -->
+  <nav class="toc">
+    <h2>Table of Contents</h2>
+    <ol>
+      <li>
+        <a href="#mod-subtasks">Sub-tasks</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-subtasks-design">Technical Design</a></li>
+          <li><a href="#mod-subtasks-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-labels">Labels / Tags</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-labels-design">Technical Design</a></li>
+          <li><a href="#mod-labels-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-attachments">Attachments</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-attachments-design">Technical Design</a></li>
+          <li><a href="#mod-attachments-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-linking">Issue Linking</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-linking-design">Technical Design</a></li>
+          <li><a href="#mod-linking-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-time">Time Tracking</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-time-design">Technical Design</a></li>
+          <li><a href="#mod-time-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-watchers">Watchers</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-watchers-design">Technical Design</a></li>
+          <li><a href="#mod-watchers-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-customfields">Custom Fields</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-customfields-design">Technical Design</a></li>
+          <li><a href="#mod-customfields-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-automation">Automation Rules</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-automation-design">Technical Design</a></li>
+          <li><a href="#mod-automation-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-bulk">Bulk Operations</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-bulk-design">Technical Design</a></li>
+          <li><a href="#mod-bulk-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+      <li>
+        <a href="#mod-importexport">Import / Export</a>
+        <ul class="toc-sub">
+          <li><a href="#mod-importexport-design">Technical Design</a></li>
+          <li><a href="#mod-importexport-tests">Test Scenarios</a></li>
+        </ul>
+      </li>
+    </ol>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="content">
+
+    <!-- ====================================================== -->
+    <!-- MODULE 1: SUB-TASKS -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-subtasks">
+      <div class="module-header">
+        <h2><span class="module-num">1</span> Sub-tasks</h2>
+      </div>
+      <div class="module-body" id="mod-subtasks-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="cm">-- Add parent_id column to the existing issues table</span>
+<span class="kw">ALTER TABLE</span> issues
+  <span class="kw">ADD COLUMN</span> parent_id <span class="type">INTEGER</span> <span class="kw">DEFAULT NULL</span>
+  <span class="kw">REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>;
+
+<span class="kw">CREATE INDEX</span> idx_issues_parent_id <span class="kw">ON</span> issues(parent_id);
+
+<span class="cm">-- Sub-task issue type addition</span>
+<span class="cm">-- The ISSUE_TYPES constant expands to: ['Story', 'Bug', 'Task', 'Sub-task']</span></code></pre>
+
+        <div class="callout">
+          <strong>Design Decision:</strong> Sub-tasks reuse the <code>issues</code> table with a nullable <code>parent_id</code> foreign key, keeping a single flat table for queries. A sub-task inherits the parent's <code>project_id</code> and <code>sprint_id</code> by default but may override <code>sprint_id</code>.
+        </div>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/issues/:parentId/subtasks</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Create a sub-task under the specified parent issue.</p>
+            <p><strong>Request body:</strong> <code>{ "title", "description?", "priority?", "assignee_id?", "status?" }</code></p>
+            <p><strong>Response 201:</strong> <code>{ "id", "issue_key", "parent_id", "title", ... }</code></p>
+            <p><strong>Errors:</strong> 404 if parent not found; 400 if parent is itself a sub-task (no nested sub-tasks).</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/issues/:parentId/subtasks</span>
+          </div>
+          <div class="endpoint-body">
+            <p>List all sub-tasks for a parent issue. Returns progress summary.</p>
+            <p><strong>Response 200:</strong> <code>{ "subtasks": [...], "progress": { "total": 4, "done": 2, "percent": 50 } }</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-patch">PATCH</span>
+            <span class="endpoint-path">/api/issues/:issueId</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Existing endpoint extended: when transitioning <code>status</code> to <code>"Done"</code>, the server checks for open sub-tasks. Returns <strong>409 Conflict</strong> with <code>{ "error": "Cannot close issue with open sub-tasks", "openSubtasks": [...] }</code> if any exist.</p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>IssueDetailPanel</strong> &mdash; New "Sub-tasks" tab. Renders a collapsible list of child issues with inline status chips, assignee avatars, and a progress bar. An "Add Sub-task" button opens a simplified create form.</li>
+          <li><strong>Board / Backlog views</strong> &mdash; Sub-task cards show a parent badge (<code>JL-12 &rsaquo; JL-15</code>). Hovering the badge previews the parent title.</li>
+          <li><strong>CreateIssueModal</strong> &mdash; When opened from a parent's sub-task tab, the <code>parent_id</code> is pre-set and the type is locked to "Sub-task".</li>
+          <li><strong>SubtaskProgressBar</strong> &mdash; New MUI <code>LinearProgress</code> component showing percentage of sub-tasks in Done status.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-subtasks-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>ST-01</td>
+              <td>Create a sub-task under a parent issue</td>
+              <td>User is authenticated. Parent issue JL-10 exists with status "To Do".</td>
+              <td>1. Open issue JL-10 detail panel.<br>2. Click "Sub-tasks" tab.<br>3. Click "Add Sub-task".<br>4. Enter title "Write unit tests" and priority "High".<br>5. Click Save.</td>
+              <td>Sub-task is created with a new issue key (e.g. JL-15). It appears in the sub-task list with parent_id = JL-10. The progress bar shows 0% complete.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>ST-02</td>
+              <td>Prevent closing parent with open sub-tasks</td>
+              <td>Parent JL-10 has two sub-tasks: JL-15 (Done), JL-16 (In Progress).</td>
+              <td>1. Open JL-10 detail panel.<br>2. Change status to "Done".<br>3. Confirm the transition.</td>
+              <td>A 409 error is returned. UI displays a warning dialog listing open sub-tasks (JL-16) with a link to each. Status remains unchanged.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>ST-03</td>
+              <td>Progress roll-up calculation</td>
+              <td>Parent JL-10 has 4 sub-tasks: 2 Done, 1 In Progress, 1 To Do.</td>
+              <td>1. GET /api/issues/JL-10/subtasks.</td>
+              <td>Response includes <code>progress: { total: 4, done: 2, percent: 50 }</code>. The progress bar renders at 50%.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>ST-04</td>
+              <td>Reject nested sub-task creation</td>
+              <td>JL-15 is itself a sub-task of JL-10.</td>
+              <td>1. POST /api/issues/JL-15/subtasks with body <code>{ "title": "Nested child" }</code>.</td>
+              <td>Server returns 400 Bad Request: "Cannot create a sub-task under another sub-task." No record is created.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>ST-05</td>
+              <td>Deleting a parent cascades to sub-tasks</td>
+              <td>JL-10 has sub-tasks JL-15, JL-16.</td>
+              <td>1. DELETE /api/issues/JL-10.</td>
+              <td>Parent and all sub-tasks are deleted. GET /api/issues/JL-15 returns 404.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>ST-06</td>
+              <td>Sub-task inherits project from parent</td>
+              <td>Parent JL-10 belongs to project "Alpha".</td>
+              <td>1. Create a sub-task under JL-10 without specifying project_id.</td>
+              <td>The sub-task is automatically assigned to project "Alpha". No project selector is shown in the sub-task creation form.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 2: LABELS / TAGS -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-labels">
+      <div class="module-header">
+        <h2><span class="module-num">2</span> Labels / Tags</h2>
+      </div>
+      <div class="module-body" id="mod-labels-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="kw">CREATE TABLE</span> labels (
+  id        <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  name      <span class="type">TEXT</span> <span class="kw">NOT NULL UNIQUE</span>,
+  color     <span class="type">TEXT</span> <span class="kw">NOT NULL DEFAULT</span> <span class="str">'#2684ff'</span>,
+  project_id <span class="type">INTEGER</span> <span class="kw">REFERENCES</span> projects(id) <span class="kw">ON DELETE CASCADE</span>,
+  created_at <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP
+);
+
+<span class="kw">CREATE TABLE</span> issue_labels (
+  issue_id  <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>,
+  label_id  <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> labels(id) <span class="kw">ON DELETE CASCADE</span>,
+  <span class="kw">PRIMARY KEY</span> (issue_id, label_id)
+);
+
+<span class="kw">CREATE INDEX</span> idx_issue_labels_label <span class="kw">ON</span> issue_labels(label_id);</code></pre>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/projects/:projectId/labels</span>
+          </div>
+          <div class="endpoint-body">
+            <p>List all labels in a project. Supports <code>?search=bug</code> query for autocomplete.</p>
+            <p><strong>Response 200:</strong> <code>[{ "id", "name", "color", "issueCount" }, ...]</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/projects/:projectId/labels</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Create a new label. Requires Member role or above.</p>
+            <p><strong>Request body:</strong> <code>{ "name": "frontend", "color": "#36B37E" }</code></p>
+            <p><strong>Response 201:</strong> Created label object.</p>
+            <p><strong>Errors:</strong> 409 if label name already exists in the project.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-put">PUT</span>
+            <span class="endpoint-path">/api/issues/:issueId/labels</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Set labels for an issue (replaces existing). Accepts array of label IDs.</p>
+            <p><strong>Request body:</strong> <code>{ "labelIds": [1, 3, 7] }</code></p>
+            <p><strong>Response 200:</strong> Updated label list for the issue.</p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>LabelPicker</strong> &mdash; MUI <code>Autocomplete</code> with <code>multiple</code> prop. Renders labels as colored <code>Chip</code> components. Supports inline creation ("Create label: ...") when no match is found.</li>
+          <li><strong>IssueDetailPanel / CreateIssueModal</strong> &mdash; Integrates <code>LabelPicker</code> in the right-side metadata section.</li>
+          <li><strong>Board cards</strong> &mdash; Display up to 3 label chips below the title; overflow shows "+2 more" tooltip.</li>
+          <li><strong>Filters page</strong> &mdash; Label filter added using JQL syntax: <code>label = "frontend"</code> or <code>label IN ("frontend", "api")</code>.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-labels-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>LB-01</td>
+              <td>Create a new label with color</td>
+              <td>User has Member role in project Alpha.</td>
+              <td>1. Navigate to Project Settings &gt; Labels.<br>2. Click "Create Label".<br>3. Enter name "backend" and select color #FF5630.<br>4. Save.</td>
+              <td>Label "backend" appears in the list with a red chip. GET /labels returns it with issueCount: 0.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>LB-02</td>
+              <td>Assign multiple labels to an issue</td>
+              <td>Labels "frontend", "backend", "urgent" exist.</td>
+              <td>1. Open issue JL-5.<br>2. Click the label picker.<br>3. Select "frontend" and "urgent".<br>4. Save.</td>
+              <td>Issue detail shows two colored chips. The API response for the issue includes both label objects.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>LB-03</td>
+              <td>Duplicate label name rejected</td>
+              <td>Label "frontend" already exists in project Alpha.</td>
+              <td>1. POST /api/projects/1/labels with <code>{ "name": "frontend" }</code>.</td>
+              <td>Server returns 409 Conflict: "A label with this name already exists in the project."</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>LB-04</td>
+              <td>Filter issues by label using JQL</td>
+              <td>Issues JL-5 and JL-8 have label "frontend". JL-12 does not.</td>
+              <td>1. Navigate to Filters page.<br>2. Enter query: <code>label = "frontend"</code>.<br>3. Execute filter.</td>
+              <td>Results show JL-5 and JL-8 only. JL-12 is not included.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>LB-05</td>
+              <td>Deleting a label removes it from all issues</td>
+              <td>Label "urgent" (id=3) is assigned to issues JL-5 and JL-8.</td>
+              <td>1. DELETE /api/projects/1/labels/3.</td>
+              <td>Label is removed. issue_labels rows for label_id=3 are cascade-deleted. JL-5 and JL-8 no longer show the "urgent" chip.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>LB-06</td>
+              <td>Inline label creation from picker</td>
+              <td>User is editing issue JL-5. No label "design" exists.</td>
+              <td>1. Type "design" in the label picker autocomplete.<br>2. Click the "Create label: design" option that appears.</td>
+              <td>A new label "design" is created with the default color and immediately assigned to JL-5. The chip appears in the picker.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 3: ATTACHMENTS -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-attachments">
+      <div class="module-header">
+        <h2><span class="module-num">3</span> Attachments</h2>
+      </div>
+      <div class="module-body" id="mod-attachments-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="kw">CREATE TABLE</span> attachments (
+  id          <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  issue_id    <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>,
+  filename    <span class="type">TEXT</span> <span class="kw">NOT NULL</span>,
+  original_name <span class="type">TEXT</span> <span class="kw">NOT NULL</span>,
+  mime_type   <span class="type">TEXT</span> <span class="kw">NOT NULL</span>,
+  size_bytes  <span class="type">INTEGER</span> <span class="kw">NOT NULL</span>,
+  uploaded_by <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> users(id),
+  created_at  <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP
+);
+
+<span class="kw">CREATE INDEX</span> idx_attachments_issue <span class="kw">ON</span> attachments(issue_id);</code></pre>
+
+        <h4>Storage Backend</h4>
+        <p>Files are stored in <code>server/uploads/</code> with UUID-based filenames to avoid collisions. The directory is served statically via <code>express.static</code> at <code>/uploads/</code>. A configurable max file size of <strong>10 MB</strong> is enforced by multer.</p>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/issues/:issueId/attachments</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Upload one or more files. Uses <code>multer</code> with <code>array('files', 5)</code> for up to 5 files per request.</p>
+            <p><strong>Content-Type:</strong> <code>multipart/form-data</code></p>
+            <p><strong>Response 201:</strong> <code>[{ "id", "filename", "original_name", "mime_type", "size_bytes", "url" }]</code></p>
+            <p><strong>Errors:</strong> 413 if file exceeds 10 MB; 415 for disallowed MIME types (executables blocked).</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/issues/:issueId/attachments</span>
+          </div>
+          <div class="endpoint-body">
+            <p>List all attachments for an issue.</p>
+            <p><strong>Response 200:</strong> Array of attachment objects with download URLs.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-delete">DELETE</span>
+            <span class="endpoint-path">/api/attachments/:attachmentId</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Delete an attachment. Only the uploader or a project Admin can delete. Removes both DB record and file from disk.</p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>AttachmentDropZone</strong> &mdash; Drag-and-drop zone using HTML5 DnD API. Also supports click-to-browse and paste-from-clipboard (via <code>paste</code> event on the description field).</li>
+          <li><strong>AttachmentList</strong> &mdash; Grid of attachment thumbnails. Images show inline preview (<code>&lt;img&gt;</code> tag for JPEG/PNG/GIF/WebP). Other file types show icon + filename. Each item has download and delete actions.</li>
+          <li><strong>ImagePreviewDialog</strong> &mdash; MUI <code>Dialog</code> that opens a full-size image preview with previous/next navigation when an image thumbnail is clicked.</li>
+          <li><strong>Upload progress</strong> &mdash; <code>LinearProgress</code> bar shown during upload with file name and percentage.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-attachments-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>AT-01</td>
+              <td>Upload a single image file</td>
+              <td>User is authenticated. Issue JL-5 exists.</td>
+              <td>1. Open JL-5 detail panel.<br>2. Click the Attachments section.<br>3. Click "Upload" and select a 2 MB PNG file.<br>4. Wait for upload to complete.</td>
+              <td>Upload progress bar reaches 100%. File appears as a thumbnail in the attachment list. The DB record stores correct mime_type, size_bytes, and uploaded_by.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AT-02</td>
+              <td>Reject file exceeding size limit</td>
+              <td>Max file size configured to 10 MB.</td>
+              <td>1. Attempt to upload a 15 MB video file to JL-5.</td>
+              <td>Server returns 413 Payload Too Large. UI shows an error snackbar: "File exceeds the 10 MB size limit." No file is saved to disk or database.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AT-03</td>
+              <td>Paste image from clipboard</td>
+              <td>User has an image in the clipboard (e.g., from a screenshot).</td>
+              <td>1. Open JL-5 detail panel.<br>2. Click into the description area.<br>3. Press Ctrl+V.</td>
+              <td>The pasted image is uploaded as an attachment with an auto-generated filename (e.g., "pasted-image-1710158400.png"). It appears in the attachment list.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>AT-04</td>
+              <td>Delete attachment (owner)</td>
+              <td>User uploaded file "screenshot.png" to JL-5.</td>
+              <td>1. Open JL-5 attachments.<br>2. Click the delete icon on "screenshot.png".<br>3. Confirm deletion.</td>
+              <td>File is removed from the list, deleted from the server/uploads/ directory, and the DB record is deleted.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AT-05</td>
+              <td>Block executable file upload</td>
+              <td>User attempts to upload a .exe file.</td>
+              <td>1. Upload "malware.exe" to JL-5.</td>
+              <td>Server returns 415 Unsupported Media Type. No file is stored. UI shows error snackbar: "File type not allowed."</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AT-06</td>
+              <td>Non-owner non-admin cannot delete attachment</td>
+              <td>User B (Member role) views attachment uploaded by User A.</td>
+              <td>1. User B opens JL-5 attachments.<br>2. Attempts DELETE /api/attachments/42.</td>
+              <td>Server returns 403 Forbidden. File remains intact.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 4: ISSUE LINKING -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-linking">
+      <div class="module-header">
+        <h2><span class="module-num">4</span> Issue Linking</h2>
+      </div>
+      <div class="module-body" id="mod-linking-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="kw">CREATE TABLE</span> issue_links (
+  id             <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  source_issue_id <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>,
+  target_issue_id <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>,
+  link_type      <span class="type">TEXT</span> <span class="kw">NOT NULL CHECK</span>(link_type <span class="kw">IN</span> (
+    <span class="str">'blocks'</span>, <span class="str">'is_blocked_by'</span>,
+    <span class="str">'duplicates'</span>, <span class="str">'is_duplicated_by'</span>,
+    <span class="str">'relates_to'</span>,
+    <span class="str">'clones'</span>, <span class="str">'is_cloned_by'</span>
+  )),
+  created_by     <span class="type">INTEGER</span> <span class="kw">REFERENCES</span> users(id),
+  created_at     <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP,
+  <span class="kw">UNIQUE</span>(source_issue_id, target_issue_id, link_type)
+);
+
+<span class="kw">CREATE INDEX</span> idx_issue_links_source <span class="kw">ON</span> issue_links(source_issue_id);
+<span class="kw">CREATE INDEX</span> idx_issue_links_target <span class="kw">ON</span> issue_links(target_issue_id);</code></pre>
+
+        <div class="callout">
+          <strong>Inverse relationships:</strong> When a "blocks" link is created from A to B, the API also stores the inverse "is_blocked_by" from B to A. The query layer de-duplicates so both sides see the relationship. <code>relates_to</code> is symmetric (only one row needed).
+        </div>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/issues/:issueId/links</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Create a link between two issues.</p>
+            <p><strong>Request body:</strong> <code>{ "targetIssueId": 15, "linkType": "blocks" }</code></p>
+            <p><strong>Response 201:</strong> The created link object with both issue summaries.</p>
+            <p><strong>Errors:</strong> 400 if linking an issue to itself; 409 if link already exists.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/issues/:issueId/links</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Get all links for an issue, grouped by link type.</p>
+            <p><strong>Response 200:</strong> <code>{ "blocks": [...], "is_blocked_by": [...], "relates_to": [...] }</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-delete">DELETE</span>
+            <span class="endpoint-path">/api/issue-links/:linkId</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Remove a link. Deletes both the link and its inverse (if applicable).</p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>LinkSection</strong> &mdash; In IssueDetailPanel, a collapsible section showing linked issues grouped by relationship type. Each linked issue shows its key, title, status chip, and a remove (X) button.</li>
+          <li><strong>LinkIssueDialog</strong> &mdash; MUI Dialog with: (1) a link type dropdown, (2) an issue search autocomplete (searches by key or title), and (3) Create / Cancel actions.</li>
+          <li><strong>Board view</strong> &mdash; Issues that are blocked show a small "blocked" icon overlay on the card. Hovering reveals the blocking issue key.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-linking-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>LK-01</td>
+              <td>Create a "blocks" link between two issues</td>
+              <td>Issues JL-10 and JL-12 exist. No existing link.</td>
+              <td>1. Open JL-10 detail panel.<br>2. Click "Link Issue".<br>3. Select type "blocks".<br>4. Search and select JL-12.<br>5. Click Create.</td>
+              <td>Link appears in JL-10 under "blocks: JL-12". In JL-12, the inverse "is blocked by: JL-10" appears automatically. Database contains one row for each direction.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>LK-02</td>
+              <td>Prevent self-linking</td>
+              <td>Issue JL-10 exists.</td>
+              <td>1. POST /api/issues/10/links with <code>{ "targetIssueId": 10, "linkType": "relates_to" }</code>.</td>
+              <td>Server returns 400 Bad Request: "An issue cannot be linked to itself."</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>LK-03</td>
+              <td>Duplicate link rejected</td>
+              <td>JL-10 already blocks JL-12.</td>
+              <td>1. POST /api/issues/10/links with <code>{ "targetIssueId": 12, "linkType": "blocks" }</code>.</td>
+              <td>Server returns 409 Conflict: "This link already exists."</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>LK-04</td>
+              <td>Delete a link removes both directions</td>
+              <td>JL-10 blocks JL-12 (link_id=5; inverse link_id=6).</td>
+              <td>1. DELETE /api/issue-links/5.</td>
+              <td>Both link records (5 and 6) are deleted. JL-10 and JL-12 link sections are empty.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>LK-05</td>
+              <td>Links grouped by type in UI</td>
+              <td>JL-10 blocks JL-12, relates_to JL-14, is_blocked_by JL-3.</td>
+              <td>1. Open JL-10 detail panel.<br>2. View the Links section.</td>
+              <td>Links are displayed in three groups with headers: "blocks" (JL-12), "is blocked by" (JL-3), "relates to" (JL-14). Each shows the issue key, title, and status.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 5: TIME TRACKING -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-time">
+      <div class="module-header">
+        <h2><span class="module-num">5</span> Time Tracking</h2>
+      </div>
+      <div class="module-body" id="mod-time-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="cm">-- Add time tracking columns to issues table</span>
+<span class="kw">ALTER TABLE</span> issues <span class="kw">ADD COLUMN</span> original_estimate <span class="type">INTEGER</span> <span class="kw">DEFAULT</span> <span class="num">0</span>;  <span class="cm">-- in minutes</span>
+<span class="kw">ALTER TABLE</span> issues <span class="kw">ADD COLUMN</span> time_spent        <span class="type">INTEGER</span> <span class="kw">DEFAULT</span> <span class="num">0</span>;  <span class="cm">-- in minutes</span>
+<span class="kw">ALTER TABLE</span> issues <span class="kw">ADD COLUMN</span> time_remaining    <span class="type">INTEGER</span> <span class="kw">DEFAULT</span> <span class="num">0</span>;  <span class="cm">-- in minutes</span>
+
+<span class="cm">-- Worklogs table for individual time entries</span>
+<span class="kw">CREATE TABLE</span> worklogs (
+  id          <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  issue_id    <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>,
+  user_id     <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> users(id),
+  time_spent  <span class="type">INTEGER</span> <span class="kw">NOT NULL</span>,              <span class="cm">-- in minutes</span>
+  description <span class="type">TEXT</span>,
+  started_at  <span class="type">DATETIME</span> <span class="kw">NOT NULL</span>,
+  created_at  <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP
+);
+
+<span class="kw">CREATE INDEX</span> idx_worklogs_issue <span class="kw">ON</span> worklogs(issue_id);</code></pre>
+
+        <h4>Time Format Parsing</h4>
+        <p>The backend accepts JIRA-style time notation: <code>2w 3d 4h 30m</code> (weeks, days, hours, minutes). 1w = 5d, 1d = 8h. A shared utility <code>parseTimeString(input)</code> converts to minutes and <code>formatMinutes(mins)</code> converts back to human-readable format.</p>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-patch">PATCH</span>
+            <span class="endpoint-path">/api/issues/:issueId</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Existing endpoint extended to accept <code>original_estimate</code> and <code>time_remaining</code> as time strings (e.g., "2d 4h") or integer minutes.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/issues/:issueId/worklogs</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Log work against an issue.</p>
+            <p><strong>Request body:</strong> <code>{ "timeSpent": "3h 30m", "description": "Fixed API validation", "startedAt": "2026-03-11T09:00:00Z" }</code></p>
+            <p><strong>Response 201:</strong> Worklog object. Also auto-updates <code>issues.time_spent</code> (sum of all worklogs) and reduces <code>time_remaining</code> accordingly.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/issues/:issueId/worklogs</span>
+          </div>
+          <div class="endpoint-body">
+            <p>List all worklogs for an issue, ordered by <code>started_at DESC</code>.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-delete">DELETE</span>
+            <span class="endpoint-path">/api/worklogs/:worklogId</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Delete a worklog. Only the author or Admin can delete. Recalculates <code>issues.time_spent</code>.</p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>TimeTrackingPanel</strong> &mdash; Shows original estimate, logged time, and remaining time as a stacked bar (blue=logged, gray=remaining, green=under-estimate). Editable via inline time inputs.</li>
+          <li><strong>LogWorkDialog</strong> &mdash; MUI Dialog with time input (validated with JIRA format), date picker for "started at", and optional description textarea.</li>
+          <li><strong>WorklogList</strong> &mdash; Chronological list of work entries showing avatar, time, description, and date. Editable/deletable by the author.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-time-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>TT-01</td>
+              <td>Set original estimate on an issue</td>
+              <td>Issue JL-5 exists with no estimate.</td>
+              <td>1. Open JL-5 detail panel.<br>2. Click the estimate field.<br>3. Enter "2d 4h".<br>4. Save.</td>
+              <td>original_estimate is stored as 1200 minutes (2*480 + 4*60). The UI displays "2d 4h". time_remaining is auto-set to 1200.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>TT-02</td>
+              <td>Log work and auto-update time fields</td>
+              <td>JL-5 has original_estimate=1200, time_spent=0, time_remaining=1200.</td>
+              <td>1. Click "Log Work" on JL-5.<br>2. Enter "3h" time spent.<br>3. Enter description "API endpoint work".<br>4. Save.</td>
+              <td>Worklog created. time_spent updated to 180 min. time_remaining auto-reduced to 1020 min. Bar chart reflects the change.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>TT-03</td>
+              <td>Parse various time format strings</td>
+              <td>N/A (unit test).</td>
+              <td>1. Call parseTimeString with inputs: "1w", "2d", "4h", "30m", "1w 2d 3h 15m", "90m".</td>
+              <td>Returns 2400, 480, 240, 30, 3075, 90 respectively (all in minutes). 1w=5d*8h*60m=2400.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>TT-04</td>
+              <td>Reject invalid time format</td>
+              <td>N/A.</td>
+              <td>1. POST worklog with <code>{ "timeSpent": "abc" }</code>.</td>
+              <td>Server returns 400 Bad Request: "Invalid time format. Use format like '2h 30m'."</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>TT-05</td>
+              <td>Delete worklog recalculates total</td>
+              <td>JL-5 has worklogs: 3h and 2h. time_spent = 300 min.</td>
+              <td>1. Delete the 2h worklog (id=7).</td>
+              <td>time_spent recalculated to 180 min. time_remaining increases accordingly. Worklog list shows only the 3h entry.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 6: WATCHERS -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-watchers">
+      <div class="module-header">
+        <h2><span class="module-num">6</span> Watchers</h2>
+      </div>
+      <div class="module-body" id="mod-watchers-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="kw">CREATE TABLE</span> issue_watchers (
+  issue_id   <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>,
+  user_id    <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> users(id) <span class="kw">ON DELETE CASCADE</span>,
+  created_at <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP,
+  <span class="kw">PRIMARY KEY</span> (issue_id, user_id)
+);</code></pre>
+
+        <h4>Auto-Watch Rules</h4>
+        <p>Users are automatically added as watchers when they: (1) create an issue, (2) are assigned to an issue, (3) comment on an issue, or (4) log work on an issue. Auto-watch can be disabled per user via a profile setting <code>users.auto_watch</code> (boolean, default true).</p>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/issues/:issueId/watchers</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Add the current user (or a specified user for Admins) as a watcher.</p>
+            <p><strong>Request body (optional):</strong> <code>{ "userId": 5 }</code> &mdash; Admin only.</p>
+            <p><strong>Response 200:</strong> <code>{ "watcherCount": 3, "isWatching": true }</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-delete">DELETE</span>
+            <span class="endpoint-path">/api/issues/:issueId/watchers</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Remove the current user from watchers (unwatch).</p>
+            <p><strong>Response 200:</strong> <code>{ "watcherCount": 2, "isWatching": false }</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/issues/:issueId/watchers</span>
+          </div>
+          <div class="endpoint-body">
+            <p>List all watchers for an issue.</p>
+            <p><strong>Response 200:</strong> <code>{ "watcherCount": 3, "isWatching": true, "watchers": [{ "id", "name", "avatar" }] }</code></p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>WatchButton</strong> &mdash; MUI <code>IconButton</code> with eye icon. Toggles between watched (filled) and unwatched (outlined). Shows watcher count as a badge.</li>
+          <li><strong>WatcherList</strong> &mdash; Popover showing avatar stack of watchers. Admins can add/remove other users.</li>
+          <li><strong>Profile settings</strong> &mdash; Toggle for "Auto-watch issues I interact with".</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-watchers-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>WA-01</td>
+              <td>Watch an issue via toggle button</td>
+              <td>User is authenticated. JL-10 exists. User is not watching JL-10.</td>
+              <td>1. Open JL-10 detail panel.<br>2. Click the eye (watch) icon.</td>
+              <td>Icon changes to filled state. Watcher count increments by 1. issue_watchers row is created.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>WA-02</td>
+              <td>Auto-watch on issue creation</td>
+              <td>User has auto_watch enabled (default).</td>
+              <td>1. Create a new issue JL-20.</td>
+              <td>After creation, the current user is automatically added to JL-20's watchers. GET /watchers shows the creator.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>WA-03</td>
+              <td>Unwatch an issue</td>
+              <td>User is watching JL-10.</td>
+              <td>1. Click the filled eye icon on JL-10.</td>
+              <td>Icon changes to outlined. Watcher count decrements. issue_watchers row is removed.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>WA-04</td>
+              <td>Auto-watch on comment</td>
+              <td>User has auto_watch enabled. User is not watching JL-10.</td>
+              <td>1. Add a comment to JL-10.</td>
+              <td>User is automatically added as a watcher of JL-10 after the comment is posted.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>WA-05</td>
+              <td>Disable auto-watch in profile</td>
+              <td>User has auto_watch = true.</td>
+              <td>1. Go to Profile settings.<br>2. Toggle off "Auto-watch issues I interact with".<br>3. Create a new issue JL-21.</td>
+              <td>The user is NOT automatically added as a watcher of JL-21. auto_watch is saved as false in the users table.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>WA-06</td>
+              <td>Admin adds another user as watcher</td>
+              <td>Current user is Admin. User B (id=5) exists. JL-10 has 1 watcher.</td>
+              <td>1. Open JL-10 watchers popover.<br>2. Search for User B.<br>3. Click "Add".</td>
+              <td>User B is added as a watcher. Watcher count becomes 2. Non-admin users do not see the "Add user" option.</td>
+              <td><span class="priority priority-p3">P3</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 7: CUSTOM FIELDS -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-customfields">
+      <div class="module-header">
+        <h2><span class="module-num">7</span> Custom Fields</h2>
+      </div>
+      <div class="module-body" id="mod-customfields-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="cm">-- EAV (Entity-Attribute-Value) pattern for custom fields</span>
+<span class="kw">CREATE TABLE</span> custom_fields (
+  id          <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  project_id  <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> projects(id) <span class="kw">ON DELETE CASCADE</span>,
+  name        <span class="type">TEXT</span> <span class="kw">NOT NULL</span>,
+  field_type  <span class="type">TEXT</span> <span class="kw">NOT NULL CHECK</span>(field_type <span class="kw">IN</span> (
+    <span class="str">'text'</span>, <span class="str">'number'</span>, <span class="str">'date'</span>, <span class="str">'select'</span>,
+    <span class="str">'multi_select'</span>, <span class="str">'checkbox'</span>, <span class="str">'url'</span>, <span class="str">'user'</span>
+  )),
+  options     <span class="type">TEXT</span>,            <span class="cm">-- JSON array for select/multi_select</span>
+  is_required <span class="type">INTEGER</span> <span class="kw">DEFAULT</span> <span class="num">0</span>,
+  sort_order  <span class="type">INTEGER</span> <span class="kw">DEFAULT</span> <span class="num">0</span>,
+  created_at  <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP,
+  <span class="kw">UNIQUE</span>(project_id, name)
+);
+
+<span class="kw">CREATE TABLE</span> issue_custom_field_values (
+  id             <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  issue_id       <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> issues(id) <span class="kw">ON DELETE CASCADE</span>,
+  custom_field_id <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> custom_fields(id) <span class="kw">ON DELETE CASCADE</span>,
+  value          <span class="type">TEXT</span>,           <span class="cm">-- stored as text; parsed by field_type</span>
+  <span class="kw">UNIQUE</span>(issue_id, custom_field_id)
+);
+
+<span class="kw">CREATE INDEX</span> idx_cf_values_issue <span class="kw">ON</span> issue_custom_field_values(issue_id);
+<span class="kw">CREATE INDEX</span> idx_cf_values_field <span class="kw">ON</span> issue_custom_field_values(custom_field_id);</code></pre>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/projects/:projectId/custom-fields</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Create a custom field definition. Requires project Admin role.</p>
+            <p><strong>Request body:</strong> <code>{ "name": "Story Points", "fieldType": "number", "isRequired": false }</code></p>
+            <p>For select types: <code>{ "name": "Environment", "fieldType": "select", "options": ["Dev", "Staging", "Prod"] }</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/projects/:projectId/custom-fields</span>
+          </div>
+          <div class="endpoint-body">
+            <p>List all custom field definitions for a project, ordered by sort_order.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-put">PUT</span>
+            <span class="endpoint-path">/api/issues/:issueId/custom-fields</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Set custom field values for an issue.</p>
+            <p><strong>Request body:</strong> <code>{ "values": { "1": "5", "3": "Staging" } }</code> (keys are custom_field_id, values are the field value)</p>
+            <p><strong>Validation:</strong> Server validates value against field_type (number must parse, date must be ISO, select value must be in options list).</p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>CustomFieldRenderer</strong> &mdash; Dynamic component that renders the correct MUI input based on <code>field_type</code>: <code>TextField</code> (text/url), <code>TextField type="number"</code>, <code>DatePicker</code>, <code>Select</code>, <code>Autocomplete multiple</code> (multi_select), <code>Checkbox</code>, user picker.</li>
+          <li><strong>IssueDetailPanel / CreateIssueModal</strong> &mdash; Custom fields section rendered dynamically after fetching field definitions. Fields are displayed in <code>sort_order</code>.</li>
+          <li><strong>Project Settings &gt; Custom Fields</strong> &mdash; Admin page to create, reorder (drag-and-drop), edit, and delete custom field definitions.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-customfields-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>CF-01</td>
+              <td>Create a number-type custom field</td>
+              <td>User is project Admin for "Alpha".</td>
+              <td>1. Navigate to Project Settings &gt; Custom Fields.<br>2. Click "Add Field".<br>3. Enter name "Story Points", type "Number".<br>4. Save.</td>
+              <td>Custom field definition is created. It appears in the list. All issue forms for project Alpha now show a "Story Points" number input.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>CF-02</td>
+              <td>Set and retrieve a custom field value</td>
+              <td>"Story Points" (id=1) custom field exists. Issue JL-5 exists in project Alpha.</td>
+              <td>1. Open JL-5 detail panel.<br>2. Enter "8" in the Story Points field.<br>3. Save.<br>4. Reload the issue.</td>
+              <td>Value "8" is persisted in issue_custom_field_values. On reload, the Story Points field displays "8".</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>CF-03</td>
+              <td>Validate select-type field value</td>
+              <td>Custom field "Environment" with options ["Dev", "Staging", "Prod"] exists.</td>
+              <td>1. PUT /api/issues/5/custom-fields with <code>{ "values": { "3": "QA" } }</code>.</td>
+              <td>Server returns 400: "Invalid value for field 'Environment'. Must be one of: Dev, Staging, Prod."</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>CF-04</td>
+              <td>Required custom field enforced on creation</td>
+              <td>"Team" (select, required) custom field exists for project Alpha.</td>
+              <td>1. Create a new issue in project Alpha without setting the "Team" field.</td>
+              <td>Server returns 400: "Required field 'Team' is missing." Issue is not created.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>CF-05</td>
+              <td>Delete custom field removes all values</td>
+              <td>"Story Points" (id=1) has values set on 10 issues.</td>
+              <td>1. DELETE /api/projects/1/custom-fields/1.</td>
+              <td>Custom field definition is deleted. All 10 issue_custom_field_values rows for custom_field_id=1 are cascade-deleted. The field no longer appears in issue forms.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>CF-06</td>
+              <td>Non-admin cannot create custom fields</td>
+              <td>User is a Member (not Admin) of project Alpha.</td>
+              <td>1. POST /api/projects/1/custom-fields with a field definition.</td>
+              <td>Server returns 403 Forbidden. No field is created.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 8: AUTOMATION RULES -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-automation">
+      <div class="module-header">
+        <h2><span class="module-num">8</span> Automation Rules</h2>
+      </div>
+      <div class="module-body" id="mod-automation-design">
+        <h3>Technical Design</h3>
+
+        <h4>Database Schema Changes</h4>
+        <pre><code><span class="kw">CREATE TABLE</span> automation_rules (
+  id          <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  project_id  <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> projects(id) <span class="kw">ON DELETE CASCADE</span>,
+  name        <span class="type">TEXT</span> <span class="kw">NOT NULL</span>,
+  is_enabled  <span class="type">INTEGER</span> <span class="kw">DEFAULT</span> <span class="num">1</span>,
+  trigger_config <span class="type">TEXT</span> <span class="kw">NOT NULL</span>,   <span class="cm">-- JSON: { "event": "issue_transitioned", "from": "In Progress", "to": "Done" }</span>
+  conditions  <span class="type">TEXT</span>,                <span class="cm">-- JSON array: [{ "field": "priority", "operator": "eq", "value": "High" }]</span>
+  actions     <span class="type">TEXT</span> <span class="kw">NOT NULL</span>,        <span class="cm">-- JSON array: [{ "type": "set_field", "field": "assignee", "value": null }]</span>
+  created_by  <span class="type">INTEGER</span> <span class="kw">REFERENCES</span> users(id),
+  created_at  <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP,
+  updated_at  <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP
+);
+
+<span class="kw">CREATE TABLE</span> automation_rule_logs (
+  id          <span class="type">INTEGER</span> <span class="kw">PRIMARY KEY AUTOINCREMENT</span>,
+  rule_id     <span class="type">INTEGER</span> <span class="kw">NOT NULL REFERENCES</span> automation_rules(id) <span class="kw">ON DELETE CASCADE</span>,
+  issue_id    <span class="type">INTEGER</span> <span class="kw">REFERENCES</span> issues(id),
+  status      <span class="type">TEXT</span> <span class="kw">CHECK</span>(status <span class="kw">IN</span> (<span class="str">'success'</span>, <span class="str">'error'</span>, <span class="str">'skipped'</span>)),
+  details     <span class="type">TEXT</span>,                <span class="cm">-- JSON with execution details</span>
+  executed_at <span class="type">DATETIME</span> <span class="kw">DEFAULT</span> CURRENT_TIMESTAMP
+);</code></pre>
+
+        <h4>Supported Triggers, Conditions, and Actions</h4>
+        <table>
+          <thead><tr><th>Category</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="4"><strong>Triggers</strong></td><td><code>issue_created</code></td><td>Fires when an issue is created</td></tr>
+            <tr><td><code>issue_transitioned</code></td><td>Fires on status change; optional from/to filters</td></tr>
+            <tr><td><code>field_changed</code></td><td>Fires when a specific field changes</td></tr>
+            <tr><td><code>comment_added</code></td><td>Fires when a comment is posted</td></tr>
+            <tr><td rowspan="3"><strong>Conditions</strong></td><td><code>field_equals</code></td><td>Check if a field matches a value</td></tr>
+            <tr><td><code>field_not_empty</code></td><td>Check if a field has a value</td></tr>
+            <tr><td><code>issue_type_is</code></td><td>Check issue type</td></tr>
+            <tr><td rowspan="4"><strong>Actions</strong></td><td><code>set_field</code></td><td>Set a field value (status, priority, assignee, etc.)</td></tr>
+            <tr><td><code>add_comment</code></td><td>Post an automated comment</td></tr>
+            <tr><td><code>add_label</code></td><td>Add a label to the issue</td></tr>
+            <tr><td><code>add_watcher</code></td><td>Add a user as a watcher</td></tr>
+          </tbody>
+        </table>
+
+        <h4>Rule Execution Engine</h4>
+        <p>The server-side engine (<code>server/services/automationEngine.js</code>) hooks into issue mutation endpoints. After any write to the issues table, matching rules are evaluated:</p>
+        <ol>
+          <li>Query enabled rules for the project whose trigger matches the event.</li>
+          <li>Evaluate all conditions against the current issue state.</li>
+          <li>If all conditions pass, execute actions sequentially.</li>
+          <li>Log execution result to <code>automation_rule_logs</code>.</li>
+          <li>Guard against infinite loops: a maximum execution depth of 5 per request.</li>
+        </ol>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/projects/:projectId/automation-rules</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Create a new automation rule. Requires project Admin role.</p>
+            <p><strong>Request body:</strong> <code>{ "name", "triggerConfig", "conditions?", "actions" }</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/projects/:projectId/automation-rules</span>
+          </div>
+          <div class="endpoint-body">
+            <p>List all automation rules for a project with recent execution stats.</p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-get">GET</span>
+            <span class="endpoint-path">/api/automation-rules/:ruleId/logs</span>
+          </div>
+          <div class="endpoint-body">
+            <p>View execution history/logs for a specific rule. Supports pagination.</p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>AutomationRulesPage</strong> &mdash; Project settings sub-page. Lists rules with name, trigger summary, enabled toggle, and execution count. Click to edit.</li>
+          <li><strong>RuleBuilder</strong> &mdash; Step-by-step form: (1) Select trigger, (2) Add conditions (optional, repeatable), (3) Add actions (repeatable). Uses dynamic MUI form components based on selected types.</li>
+          <li><strong>RuleLogViewer</strong> &mdash; Expandable panel showing last 50 executions with timestamp, issue key, status (success/error/skipped chip), and details.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-automation-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>AR-01</td>
+              <td>Auto-assign on issue creation</td>
+              <td>Rule: trigger=issue_created, condition=type is "Bug", action=set assignee to User A.</td>
+              <td>1. Create a new Bug issue "Login crash".</td>
+              <td>After creation, the issue's assignee is automatically set to User A. automation_rule_logs shows a "success" entry.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AR-02</td>
+              <td>Condition prevents action when not met</td>
+              <td>Same rule as AR-01 (only triggers for Bugs).</td>
+              <td>1. Create a new Story issue "Add login page".</td>
+              <td>Rule is evaluated but conditions fail (type is Story, not Bug). Assignee remains unset. Log entry shows "skipped".</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AR-03</td>
+              <td>Auto-comment on transition to Done</td>
+              <td>Rule: trigger=issue_transitioned(to="Done"), action=add_comment("Completed!").</td>
+              <td>1. Transition issue JL-5 from "In Progress" to "Done".</td>
+              <td>An automated comment "Completed!" is posted to JL-5 with the system user as author.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AR-04</td>
+              <td>Disabled rule does not execute</td>
+              <td>Rule from AR-01 is disabled (is_enabled = 0).</td>
+              <td>1. Create a new Bug issue.</td>
+              <td>Rule is not evaluated. Assignee remains unset. No log entry is created for this rule.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>AR-05</td>
+              <td>Infinite loop protection</td>
+              <td>Rule A: on field_changed(status), set status="In Progress". (Would re-trigger itself.)</td>
+              <td>1. Change an issue's status to "To Do".</td>
+              <td>Rule A fires and sets status to "In Progress". This triggers Rule A again. After 5 recursive executions, the engine stops with an error log: "Maximum automation depth exceeded."</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>AR-06</td>
+              <td>View rule execution logs</td>
+              <td>Rule has executed 3 times (2 success, 1 error).</td>
+              <td>1. Navigate to Automation Rules page.<br>2. Click the rule.<br>3. Open the "Execution Log" tab.</td>
+              <td>Log shows 3 entries with timestamps, issue keys, and status chips (green for success, red for error). Error entry includes detail message.</td>
+              <td><span class="priority priority-p3">P3</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 9: BULK OPERATIONS -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-bulk">
+      <div class="module-header">
+        <h2><span class="module-num">9</span> Bulk Operations</h2>
+      </div>
+      <div class="module-body" id="mod-bulk-design">
+        <h3>Technical Design</h3>
+
+        <h4>API Endpoints</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/issues/bulk</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Perform bulk operations on multiple issues in a single transaction.</p>
+            <p><strong>Request body:</strong></p>
+            <pre><code>{
+  <span class="str">"issueIds"</span>: [<span class="num">1</span>, <span class="num">5</span>, <span class="num">12</span>, <span class="num">18</span>],
+  <span class="str">"operation"</span>: <span class="str">"update"</span>,
+  <span class="str">"fields"</span>: {
+    <span class="str">"status"</span>: <span class="str">"Done"</span>,
+    <span class="str">"assignee_id"</span>: <span class="num">3</span>,
+    <span class="str">"priority"</span>: <span class="str">"High"</span>,
+    <span class="str">"labels"</span>: [<span class="num">1</span>, <span class="num">4</span>]
+  }
+}</code></pre>
+            <p><strong>Supported operations:</strong> <code>update</code> (batch field changes), <code>delete</code> (batch delete), <code>transition</code> (batch status change), <code>move_sprint</code> (move to sprint).</p>
+            <p><strong>Response 200:</strong> <code>{ "success": 3, "failed": 1, "errors": [{ "issueId": 18, "reason": "Has open sub-tasks" }] }</code></p>
+            <p><strong>Authorization:</strong> User must have edit permission on all specified issues. 403 if not.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Transaction safety:</strong> All operations execute within a single SQLite transaction. If any update violates a constraint (e.g., closing a parent with open sub-tasks), that individual issue is rolled back and reported in the <code>errors</code> array, but other issues proceed.
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>BulkSelectMode</strong> &mdash; On Board and Backlog views, a "Select" button activates multi-select mode. Each issue card/row shows a checkbox. A "Select All" checkbox appears in the header.</li>
+          <li><strong>BulkActionToolbar</strong> &mdash; A fixed bottom toolbar (MUI <code>AppBar</code> with <code>position="fixed"</code>) that appears when 1+ issues are selected. Shows count ("4 issues selected") and action buttons: Change Status, Assign, Set Priority, Add Labels, Move to Sprint, Delete.</li>
+          <li><strong>BulkConfirmDialog</strong> &mdash; Confirmation dialog listing affected issues and the operation to perform. Shows results after execution (success count, errors).</li>
+          <li><strong>Keyboard shortcuts</strong> &mdash; Shift+Click for range select, Ctrl/Cmd+Click for toggle select, Ctrl/Cmd+A for select all visible.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-bulk-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>BK-01</td>
+              <td>Bulk update status on multiple issues</td>
+              <td>Issues JL-1, JL-2, JL-3 exist with status "To Do".</td>
+              <td>1. Enter select mode on Backlog.<br>2. Check JL-1, JL-2, JL-3.<br>3. Click "Change Status" in bulk toolbar.<br>4. Select "In Progress".<br>5. Confirm.</td>
+              <td>All three issues transition to "In Progress". Toolbar shows "3 updated successfully". Board view reflects the change.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>BK-02</td>
+              <td>Bulk delete with confirmation</td>
+              <td>Issues JL-5, JL-6 exist.</td>
+              <td>1. Select JL-5 and JL-6.<br>2. Click "Delete" in bulk toolbar.<br>3. Confirm in the dialog.</td>
+              <td>Both issues are deleted. Confirmation dialog shows "2 issues deleted." Issues disappear from the list.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>BK-03</td>
+              <td>Partial failure in bulk operation</td>
+              <td>JL-10 has open sub-tasks. JL-11 has no sub-tasks. Both are selected.</td>
+              <td>1. Select JL-10 and JL-11.<br>2. Bulk transition to "Done".<br>3. Confirm.</td>
+              <td>JL-11 transitions successfully. JL-10 fails with error "Has open sub-tasks." Result dialog shows: success=1, failed=1, with the error reason.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>BK-04</td>
+              <td>Unauthorized bulk operation rejected</td>
+              <td>User is Viewer role. Issues JL-1, JL-2 exist.</td>
+              <td>1. POST /api/issues/bulk with update operation.</td>
+              <td>Server returns 403. No changes are made. The bulk toolbar is not visible to Viewer users in the UI.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>BK-05</td>
+              <td>Select all and range selection</td>
+              <td>10 issues visible on the Backlog page.</td>
+              <td>1. Click "Select All" checkbox.<br>2. Verify all 10 are selected.<br>3. Uncheck "Select All".<br>4. Click issue 3, then Shift+Click issue 7.</td>
+              <td>Step 2: Toolbar shows "10 issues selected." Step 4: Issues 3 through 7 (5 issues) are selected.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ====================================================== -->
+    <!-- MODULE 10: IMPORT / EXPORT -->
+    <!-- ====================================================== -->
+    <section class="module-section" id="mod-importexport">
+      <div class="module-header">
+        <h2><span class="module-num">10</span> Import / Export</h2>
+      </div>
+      <div class="module-body" id="mod-importexport-design">
+        <h3>Technical Design</h3>
+
+        <h4>Export</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/projects/:projectId/export</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Export issues matching optional filters. Returns a downloadable file.</p>
+            <p><strong>Request body:</strong></p>
+            <pre><code>{
+  <span class="str">"format"</span>: <span class="str">"csv"</span>,          <span class="cm">// "csv" or "json"</span>
+  <span class="str">"fields"</span>: [<span class="str">"issue_key"</span>, <span class="str">"title"</span>, <span class="str">"status"</span>, <span class="str">"priority"</span>, <span class="str">"assignee"</span>, <span class="str">"labels"</span>],
+  <span class="str">"filters"</span>: {
+    <span class="str">"status"</span>: [<span class="str">"To Do"</span>, <span class="str">"In Progress"</span>],
+    <span class="str">"sprintId"</span>: <span class="num">3</span>
+  }
+}</code></pre>
+            <p><strong>Response:</strong> File stream with <code>Content-Disposition: attachment; filename="Alpha-export-2026-03-11.csv"</code></p>
+            <p>CSV uses RFC 4180 format. JSON exports as an array of objects. Multi-value fields (labels) are comma-separated in CSV and arrays in JSON.</p>
+          </div>
+        </div>
+
+        <h4>Import</h4>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/projects/:projectId/import/preview</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Upload a CSV file and return a preview with auto-detected column mapping.</p>
+            <p><strong>Content-Type:</strong> <code>multipart/form-data</code></p>
+            <p><strong>Response 200:</strong> <code>{ "columns": ["Summary", "Status", "Priority", ...], "sampleRows": [...first 5 rows...], "suggestedMapping": { "Summary": "title", "Status": "status", ... }, "totalRows": 150 }</code></p>
+          </div>
+        </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method method-post">POST</span>
+            <span class="endpoint-path">/api/projects/:projectId/import/execute</span>
+          </div>
+          <div class="endpoint-body">
+            <p>Execute the import with confirmed column mapping.</p>
+            <p><strong>Request body:</strong> <code>{ "fileId": "temp-abc123", "mapping": { "Summary": "title", "Status": "status", "Priority": "priority", "Assignee Email": "assignee_email" }, "defaultValues": { "issue_type": "Task" } }</code></p>
+            <p><strong>Response 200:</strong> <code>{ "imported": 142, "skipped": 8, "errors": [{ "row": 15, "reason": "Invalid status value" }] }</code></p>
+          </div>
+        </div>
+
+        <h4>Frontend Component Changes</h4>
+        <ul>
+          <li><strong>ExportDialog</strong> &mdash; MUI Dialog with: format toggle (CSV/JSON), field checklist (checkboxes for each exportable field), filter summary, and "Export" button that triggers the download.</li>
+          <li><strong>ImportWizard</strong> &mdash; Multi-step MUI Stepper component:
+            <ol>
+              <li><strong>Upload</strong> &mdash; Drag-and-drop zone for CSV file. Validates file type and shows file name.</li>
+              <li><strong>Map Columns</strong> &mdash; Two-column layout: source column (from CSV) mapped to target field (dropdown of issue fields). Auto-detected mappings are pre-selected. Unmapped columns shown in yellow.</li>
+              <li><strong>Preview</strong> &mdash; Table showing first 5 rows with mapped field names. Validation warnings highlighted in red.</li>
+              <li><strong>Result</strong> &mdash; Summary of imported/skipped/failed rows with downloadable error report.</li>
+            </ol>
+          </li>
+          <li><strong>Project menu</strong> &mdash; "Import Issues" and "Export Issues" added to the project actions dropdown. Requires Member role for export, Admin for import.</li>
+        </ul>
+      </div>
+
+      <div class="test-header" id="mod-importexport-tests">
+        <h3>Test Scenarios</h3>
+      </div>
+      <div class="module-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px">ID</th>
+              <th style="width:200px">Description</th>
+              <th>Preconditions</th>
+              <th>Steps</th>
+              <th>Expected Result</th>
+              <th style="width:60px">Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>IE-01</td>
+              <td>Export issues as CSV with selected fields</td>
+              <td>Project Alpha has 20 issues.</td>
+              <td>1. Click "Export Issues" from project menu.<br>2. Select format: CSV.<br>3. Check fields: issue_key, title, status, priority.<br>4. Click Export.</td>
+              <td>A CSV file is downloaded with 4 columns and 20 data rows (plus header). Filename includes project key and date. File conforms to RFC 4180.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>IE-02</td>
+              <td>Export as JSON</td>
+              <td>Project Alpha has issues.</td>
+              <td>1. Export with format "json" and all fields selected.</td>
+              <td>Downloaded .json file contains a valid JSON array. Each object has all selected fields. Multi-value fields (labels) are arrays.</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>IE-03</td>
+              <td>Import CSV with column mapping wizard</td>
+              <td>CSV file with columns: "Summary", "Status", "Priority", "Assignee". 10 valid rows.</td>
+              <td>1. Click "Import Issues".<br>2. Upload the CSV file.<br>3. Review auto-detected mapping (Summary-&gt;title, etc.).<br>4. Click Preview.<br>5. Click Import.</td>
+              <td>10 new issues are created in project Alpha with correct field values. Result screen shows "10 imported, 0 skipped."</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>IE-04</td>
+              <td>Import with invalid rows handled gracefully</td>
+              <td>CSV has 10 rows. Row 3 has invalid status "Abandoned". Row 7 is missing title.</td>
+              <td>1. Upload and map the CSV.<br>2. Execute import.</td>
+              <td>8 issues imported successfully. 2 rows skipped. Error report shows: row 3 "Invalid status value", row 7 "Required field 'title' is missing."</td>
+              <td><span class="priority priority-p1">P1</span></td>
+            </tr>
+            <tr>
+              <td>IE-05</td>
+              <td>Export with filters applied</td>
+              <td>Project has 20 issues. 5 are "In Progress" in sprint 3.</td>
+              <td>1. Export with filters: status=["In Progress"], sprintId=3.</td>
+              <td>Exported file contains exactly 5 issues matching the filter criteria.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+            <tr>
+              <td>IE-06</td>
+              <td>Import rejected for non-admin user</td>
+              <td>User has Member role (not Admin).</td>
+              <td>1. POST /api/projects/1/import/preview with a CSV file.</td>
+              <td>Server returns 403 Forbidden. The "Import Issues" menu item is not visible to non-admin users.</td>
+              <td><span class="priority priority-p2">P2</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<footer style="background: var(--neutral-900); color: var(--neutral-300); text-align: center; padding: 24px; font-size: 13px; margin-top: 40px;">
+  ECM JIRA Clone &mdash; Theme 1: Core Project Management Modules &mdash; Technical Documentation<br>
+  Generated 2026-03-11 &middot; React 19 + Vite + MUI &middot; Express 5 + SQLite
+</footer>
+
+</body>
+</html>

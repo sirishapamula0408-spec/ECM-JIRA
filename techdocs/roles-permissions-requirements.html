@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECM JIRA Clone — Roles, Permissions & Project-Access Requirements</title>
+<style>
+  :root {
+    --bg:#ffffff; --fg:#172b4d; --muted:#5e6c84; --line:#dfe1e6;
+    --blue:#0052cc; --blue-bg:#deebff; --green:#e3fcef; --green-fg:#006644;
+    --red:#ffebe6; --red-fg:#bf2600; --amber:#fffae6; --amber-fg:#974f0c; --code:#f4f5f7;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+  header { border-bottom:2px solid var(--line); padding-bottom:16px; margin-bottom:28px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h2 { font-size:20px; margin:36px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:22px 0 8px; }
+  .sub { color:var(--muted); margin:0; }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; font-size:13px;
+    font-family:"SF Mono",Menlo,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; margin:12px 0; font-size:14px; }
+  th,td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:#f4f5f7; font-weight:600; }
+  td.c { text-align:center; }
+  .yes { color:var(--green-fg); font-weight:700; }
+  .no { color:var(--red-fg); font-weight:700; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+  .pill.blue{background:var(--blue-bg);color:var(--blue);}
+  .pill.green{background:var(--green);color:var(--green-fg);}
+  .pill.amber{background:var(--amber);color:var(--amber-fg);}
+  .callout { border-left:4px solid var(--amber-fg); background:var(--amber); padding:10px 14px;
+    border-radius:0 6px 6px 0; margin:10px 0; }
+  .callout.red { border-color:var(--red-fg); background:var(--red); }
+  .req { border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:12px 0; }
+  .req h3 { margin-top:0; display:flex; align-items:center; gap:10px; }
+  ul { margin:6px 0 6px 0; padding-left:22px; }
+  a { color:var(--blue); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .meta { color:var(--muted); font-size:13px; }
+  .overflow { overflow-x:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Roles, Permissions &amp; Project-Access — Requirements</h1>
+  <p class="sub">ECM JIRA Clone · analysis verified against <code>main</code> · focus: create-project &amp; project access</p>
+  <p class="meta">As-is model read from <code>server/middleware/authorize.js</code>, <code>src/hooks/usePermissions.js</code>, <code>server/routes/projects.js</code>.</p>
+</header>
+
+<h2>1. Summary</h2>
+<p>The app enforces a two-tier RBAC model: <strong>workspace roles</strong> (Owner &gt; Admin &gt; Member &gt; Viewer) and per-project <strong>project roles</strong> (Admin / Member / Viewer). Project <em>creation</em> is allowed for any workspace <strong>Member or above</strong>; project <em>administration</em> (settings, access, delete) requires <strong>project Admin</strong>, which workspace Admin/Owner always satisfy. This document verifies that model and specifies requirements to close four gaps.</p>
+
+<h2>2. As-is: roles</h2>
+<h3>Workspace roles <span class="meta">(members table; rank map in authorize.js)</span></h3>
+<table>
+  <tr><th>Role</th><th>Rank</th><th>Meaning</th></tr>
+  <tr><td>Owner</td><td>bypass</td><td><code>is_owner=TRUE</code> — bypasses every workspace and project check</td></tr>
+  <tr><td>Admin</td><td>3</td><td>Full workspace admin; bypasses all project-level checks</td></tr>
+  <tr><td>Member</td><td>2</td><td>Standard contributor</td></tr>
+  <tr><td>Viewer</td><td>1</td><td>Read-only</td></tr>
+</table>
+<h3>Project roles <span class="meta">(project_members table)</span></h3>
+<p><strong>Admin / Member / Viewer</strong>, same ranks. Effective permission in a project = <code>max(workspace rank, project rank)</code> (workspace Admin/Owner always max). The project creator is auto-added as project <strong>Admin</strong>.</p>
+<div class="callout red"><strong>Gap:</strong> a project <strong>“Lead”</strong> role appears in docs/UI but is <em>absent</em> from the rank maps → it resolves to rank 0 (less than Viewer). See R1 / <a href="https://sedin.atlassian.net/browse/JL-210">JL-210</a>.</div>
+
+<h2>3. As-is: create-project permission</h2>
+<table>
+  <tr><th>Aspect</th><th>Behaviour</th></tr>
+  <tr><td>Endpoint</td><td><code>POST /api/projects</code> gated by <code>requireRole('Member')</code></td></tr>
+  <tr><td>Who can create</td><td><span class="yes">Owner, Admin, Member</span> &nbsp; / &nbsp; <span class="no">Viewer → 403</span></td></tr>
+  <tr><td>Frontend</td><td><code>usePermissions().canCreateProject = workspaceRank ≥ Member</code></td></tr>
+  <tr><td>On create</td><td>Creator inserted into <code>project_members</code> as <strong>Admin</strong>; recorded as project <code>lead</code></td></tr>
+</table>
+<div class="callout"><strong>Observation:</strong> any Member can create unlimited projects — there is no admin-controlled global “Create Project” permission as in Jira. See R2 / <a href="https://sedin.atlassian.net/browse/JL-211">JL-211</a>.</div>
+
+<h2>4. As-is: project-access permissions</h2>
+<div class="overflow">
+<table>
+  <tr><th>Action</th><th>Endpoint</th><th>Required</th></tr>
+  <tr><td>Add member to project</td><td><code>POST /api/projects/:id/members</code></td><td>project Admin (ws Admin/Owner bypass)</td></tr>
+  <tr><td>Remove project member</td><td><code>DELETE /api/projects/:id/members/:memberId</code></td><td>project Admin</td></tr>
+  <tr><td>Change a member’s project role</td><td class="no">— none —</td><td>Not implemented (gap, R3)</td></tr>
+  <tr><td>Edit project settings</td><td><code>PUT /api/projects/:id</code></td><td>project Admin</td></tr>
+  <tr><td>Delete project</td><td><code>DELETE /api/projects/:id</code></td><td>project Admin</td></tr>
+</table>
+</div>
+
+<h3>Capability matrix (effective)</h3>
+<div class="overflow">
+<table>
+  <tr><th>Capability</th><th>Owner</th><th>WS Admin</th><th>WS Member</th><th>WS Viewer</th><th>Proj Admin</th><th>Proj Member</th><th>Proj Viewer</th></tr>
+  <tr><td>Create project</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>
+  <tr><td>Delete project</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td></tr>
+  <tr><td>Edit settings / manage access</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗†</td><td class="c no">✗</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td></tr>
+  <tr><td>Create / edit issue</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td></tr>
+  <tr><td>Delete issue / manage sprints</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗†</td><td class="c no">✗</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td></tr>
+  <tr><td>Manage workspace users / workflows</td><td class="c yes">✔</td><td class="c yes">✔</td><td class="c no">✗</td><td class="c no">✗</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>
+</table>
+</div>
+<p class="meta">† unless that Member holds project Admin on the specific project. Workspace Admin/Owner can access/modify <em>every</em> project even without membership.</p>
+
+<h2>5. Gaps</h2>
+<ol>
+  <li><strong>“Lead” role is non-functional</strong> — missing from both rank maps; assignment would remove access.</li>
+  <li><strong>Project creation is un-gated beyond Member</strong> — no configurable global policy.</li>
+  <li><strong>No project-role editing + no last-project-Admin guard</strong> — you can only add/remove; the last project Admin can be removed, orphaning admin control.</li>
+  <li><strong>No audit trail for project-access changes.</strong></li>
+</ol>
+
+<h2>6. Requirements</h2>
+
+<div class="req">
+  <h3><span class="pill blue">R1</span> Fix the project “Lead” role <a class="meta" href="https://sedin.atlassian.net/browse/JL-210">JL-210</a></h3>
+  <p>Make Lead a real, top-tier project role (add to both rank maps as ≥ Admin and assign to creators) <em>or</em> standardize on Admin and remove Lead from docs/UI. Apply consistently BE + FE.</p>
+  <ul><li>No legitimate role assignment can resolve to rank 0.</li><li>Top project role = full project-admin access, consistent FE/BE.</li><li>Tests cover the rank mapping.</li></ul>
+</div>
+
+<div class="req">
+  <h3><span class="pill blue">R2</span> Configurable “Create project” permission <a class="meta" href="https://sedin.atlassian.net/browse/JL-211">JL-211</a></h3>
+  <p>Workspace setting <code>project_creation_policy</code> = <code>admins_only</code> | <code>all_members</code> (default preserves today’s behaviour). Enforced in <code>POST /api/projects</code> and mirrored in <code>canCreateProject</code>, with an Admin/Owner-only control to change it.</p>
+  <ul><li><code>admins_only</code>: Members get 403 and no Create button; Admin/Owner still can.</li><li>Tests cover both policies (BE + FE).</li></ul>
+</div>
+
+<div class="req">
+  <h3><span class="pill blue">R3</span> Project-access: role editing + last-admin guard <a class="meta" href="https://sedin.atlassian.net/browse/JL-212">JL-212</a></h3>
+  <p>Add <code>PATCH /api/projects/:id/members/:memberId</code> to change a project member’s role (project Admin; ws Admin/Owner bypass), with a guard blocking removal/demotion of the last project Admin/Lead, and inline role editing on the Access tab.</p>
+  <ul><li>Role change persists and reflects in permissions.</li><li>Last project-Admin removal/demotion blocked with a clear message.</li><li>Tests cover both.</li></ul>
+</div>
+
+<div class="req">
+  <h3><span class="pill blue">R4</span> Documentation <span class="pill green">this doc</span></h3>
+  <p>Maintain this verified permissions matrix (incl. the ws-Admin-bypasses-project-scope rule) in <code>techdocs/</code>. Delivered by this file.</p>
+</div>
+
+<div class="req">
+  <h3><span class="pill blue">R5</span> Audit project-access changes <a class="meta" href="https://sedin.atlassian.net/browse/JL-213">JL-213</a></h3>
+  <p>Emit an audit entry (reuse the <code>user_audit_log</code> pattern from JL-197) on project member add / remove / role-change: actor, project, target, before/after role. Non-fatal.</p>
+  <ul><li>Each action writes an audit row.</li><li>Tests assert the audit row.</li></ul>
+</div>
+
+<h2>7. Traceability</h2>
+<table>
+  <tr><th>Req</th><th>Gap</th><th>JIRA</th><th>Layer</th></tr>
+  <tr><td>R1</td><td>Lead role broken</td><td><a href="https://sedin.atlassian.net/browse/JL-210">JL-210</a></td><td>Backend + Frontend</td></tr>
+  <tr><td>R2</td><td>Un-gated project creation</td><td><a href="https://sedin.atlassian.net/browse/JL-211">JL-211</a></td><td>Backend + Frontend</td></tr>
+  <tr><td>R3</td><td>No role edit / last-admin guard</td><td><a href="https://sedin.atlassian.net/browse/JL-212">JL-212</a></td><td>Backend + Frontend</td></tr>
+  <tr><td>R4</td><td>Docs</td><td>—</td><td>This document</td></tr>
+  <tr><td>R5</td><td>No access audit</td><td><a href="https://sedin.atlassian.net/browse/JL-213">JL-213</a></td><td>Backend</td></tr>
+</table>
+
+</div>
+</body>
+</html>
