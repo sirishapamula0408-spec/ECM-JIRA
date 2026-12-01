@@ -1046,7 +1046,11 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* JL-396: a long value (a name plus "Assign to me", a row of label chips)
+   wraps inside the rail instead of giving the sidebar a horizontal scrollbar. */
 .id-detail-row dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: var(--font-size-base);
   color: #172b4d;
