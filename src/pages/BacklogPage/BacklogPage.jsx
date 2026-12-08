@@ -25,6 +25,7 @@ import { SprintDialog } from '../../components/issues/SprintDialog'
 import { bulkChangeIssues } from '../../api/issueApi'
 import { fetchProjectStatuses, fetchProjectPriorities } from '../../api/issueConfigApi'
 import { fetchProjectLabels } from '../../api/labelApi'
+import { fetchProjectMembers } from '../../api/projectApi'
 import { fetchProjectDependencies } from '../../api/dependencyApi'
 import { watchIssue, unwatchIssue } from '../../api/watcherApi'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -170,8 +171,29 @@ export function BacklogPage() {
   const { confirm, confirmDialog } = useConfirm()
   const { issues, handleMove, handleCreate: onCreateIssue, reloadIssues } = useIssues()
   const { sprints: allSprints, handleCreateSprint: onCreateSprint, handleStartSprint: onStartSprint, handleUpdateSprint: onUpdateSprint, handleDeleteSprint: onDeleteSprint } = useSprints()
-  const { profile, members } = useMembers()
+  const { profile, currentMember, members: workspaceMembers } = useMembers()
   const { projectId } = useParams()
+  // A project's backlog offers that project's people only — avatar filter,
+  // bulk-assign values and the bulk wizard all read `members`. The workspace
+  // list showed everyone in the workspace on every project. Keyed by project
+  // so a stale list never shows while another project's members load.
+  const [projectMembers, setProjectMembers] = useState({ projectId: null, list: [] })
+  useEffect(() => {
+    if (!projectId) return undefined
+    let cancelled = false
+    fetchProjectMembers(projectId)
+      .then((rows) => {
+        if (cancelled) return
+        const list = (Array.isArray(rows) ? rows : []).filter((m) => m && m.status !== 'Deactivated')
+        setProjectMembers({ projectId, list })
+      })
+      .catch(() => { if (!cancelled) setProjectMembers({ projectId, list: [] }) })
+    return () => { cancelled = true }
+  }, [projectId])
+  const members = useMemo(() => {
+    if (!projectId) return workspaceMembers || []
+    return projectMembers.projectId === projectId ? projectMembers.list : []
+  }, [projectId, projectMembers, workspaceMembers])
   // JL-165: only this project's sprints (and shared legacy ones).
   // JL-485: and only OPEN ones. A completed sprint used to stay on the Backlog
   // as a panel with a "Start sprint" button — and, as sprints[0], could even be
@@ -181,7 +203,9 @@ export function BacklogPage() {
     () => sprintsForProject(allSprints, projectId).filter((sprint) => !sprint.completedAt),
     [allSprints, projectId],
   )
-  const defaultAssignee = profile?.full_name || 'Alex Rivera'
+  // The signed-in user — never a made-up name (an account without a profile
+  // row used to quick-create issues assigned to "Alex Rivera").
+  const defaultAssignee = profile?.full_name || currentMember?.email || ''
   const navigate = useNavigate()
   const scopedIssues = projectId ? issues.filter((issue) => issue.projectId === Number(projectId)) : issues
   const [expandedPanels, setExpandedPanels] = useState({ backlog: true })
@@ -640,14 +664,31 @@ export function BacklogPage() {
     setQuickCreateErrorBySprint((c) => ({ ...c, [sprintId]: '' }))
   }
 
-  async function submitQuickCreate(sprintId) {
+  // `panelId` is a sprint id, or 'backlog' for the Backlog section. Every issue
+  // needs a projectId (the server 400s without one): the sprint's own project,
+  // else the project in view.
+  async function submitQuickCreate(panelId) {
+    const sprintId = panelId
     const title = String(quickCreateTitleBySprint[sprintId] || '').trim()
     if (!title) { setQuickCreateErrorBySprint((c) => ({ ...c, [sprintId]: 'Summary is required.' })); return }
+    const isBacklog = panelId === 'backlog'
+    const sprint = isBacklog ? null : sprints.find((s) => s.id === panelId)
+    const targetProjectId = sprint?.projectId ?? (projectId ? Number(projectId) : null)
+    if (!targetProjectId) { setQuickCreateErrorBySprint((c) => ({ ...c, [sprintId]: 'Open a project to create an issue here.' })); return }
     setQuickCreateBusyBySprint((c) => ({ ...c, [sprintId]: true }))
     setQuickCreateErrorBySprint((c) => ({ ...c, [sprintId]: '' }))
     try {
-      await onCreateIssue({ title, description: title, assignee: defaultAssignee, priority: 'Medium', status: 'To Do', issueType: 'Task', sprintId })
-      closeQuickCreate(sprintId); setBacklogMessage('Issue created in sprint.')
+      await onCreateIssue({
+        projectId: Number(targetProjectId),
+        title,
+        description: title,
+        assignee: defaultAssignee,
+        priority: 'Medium',
+        status: isBacklog ? 'Backlog' : 'To Do',
+        issueType: 'Task',
+        sprintId: isBacklog ? null : sprintId,
+      })
+      closeQuickCreate(sprintId); setBacklogMessage(isBacklog ? 'Issue created in backlog.' : 'Issue created in sprint.')
     } catch (error) {
       setQuickCreateErrorBySprint((c) => ({ ...c, [sprintId]: error?.message || 'Failed to create issue' }))
     } finally {
@@ -662,9 +703,10 @@ export function BacklogPage() {
       <div className="backlog-toolbar">
         <div className="backlog-toolbar-left">
           <input className="backlog-search-input" placeholder="Search backlog..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
-          {/* JL-353: real workspace member avatars (previously four hardcoded
-              fake initials). Capped at four; hidden entirely when there are no
-              members so we never render empty chips. */}
+          {/* JL-353: real member avatars (previously four hardcoded fake
+              initials) — the project's members on a project backlog, the
+              workspace's on the all-projects one. Capped at four; hidden
+              entirely when there are no members so we never render empty chips. */}
           {members.length > 0 && (
             <div className="backlog-avatars">
               {members.slice(0, 4).map((member) => (
@@ -986,6 +1028,24 @@ export function BacklogPage() {
           {expandedPanels.backlog && backlogItems.map((issue) => (
             <BacklogIssueRow key={`backlog-${issue.id}`} issue={issue} blocked={blockedFor(issue.id)} canEdit={canEditIssue} onMove={handleBacklogMove} moveTargets={moveTargetsFor(null)} onMoveTo={handleMoveTo} onOpen={() => navigate(issueHref(issue))} isSelected={selectedIssueIds.includes(issue.id)} onToggleSelect={toggleIssueSelection} onDragStart={handleIssueDragStart} onDragEnd={handleIssueDragEnd} />
           ))}
+          {/* Inline create in the Backlog section too — with no sprint in the
+              project it was the page's only missing create entry point. Needs a
+              project in view (the all-projects backlog has no single target). */}
+          {expandedPanels.backlog && canCreateIssue && projectId && quickCreateBySprint.backlog && (
+            <div className="quick-create-row">
+              <input className="quick-create-input" aria-label="New backlog issue summary" placeholder="What needs to be done?" value={quickCreateTitleBySprint.backlog || ''} onChange={(event) => setQuickCreateTitleBySprint((c) => ({ ...c, backlog: event.target.value }))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submitQuickCreate('backlog') } else if (event.key === 'Escape') { event.preventDefault(); closeQuickCreate('backlog') } }} />
+              <button className="btn btn-primary quick-create-btn" type="button" onClick={() => submitQuickCreate('backlog')} disabled={Boolean(quickCreateBusyBySprint.backlog)}>Create</button>
+              <button className="btn btn-ghost quick-create-btn" type="button" onClick={() => closeQuickCreate('backlog')} disabled={Boolean(quickCreateBusyBySprint.backlog)}>Cancel</button>
+              {quickCreateErrorBySprint.backlog && <p className="quick-create-error">{quickCreateErrorBySprint.backlog}</p>}
+            </div>
+          )}
+          {expandedPanels.backlog && canCreateIssue && projectId && (
+            <div className="sprint-inline-create-wrap">
+              <button className="sprint-inline-create" type="button" aria-label="Create issue in backlog" onClick={() => openQuickCreate('backlog')}>
+                <span className="plus-create-content"><span className="plus-create-symbol">+</span><span>Create</span></span>
+              </button>
+            </div>
+          )}
         </div>
       </article>
       {confirmDialog}

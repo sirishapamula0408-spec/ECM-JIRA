@@ -137,12 +137,29 @@ export function CreateIssueModal({ onClose }) {
   useEffect(() => {
     if (form.status === 'Backlog') {
       setForm((c) => ({ ...c, sprintId: null }))
-    } else if (form.sprintId === null && sprints.length > 0) {
-      // Auto-select first sprint when moving out of Backlog
-      setForm((c) => ({ ...c, sprintId: sprints[0].id }))
+    } else if (form.sprintId === null) {
+      // Auto-select the chosen project's first sprint when moving out of
+      // Backlog. It must come from the project's own list — `sprints[0]` is
+      // the first sprint of ANY project, which the dropdown cannot show and the
+      // server refuses with "That sprint belongs to another project".
+      const first = sprintsForProject(sprints, form.projectId)[0]
+      if (first) setForm((c) => ({ ...c, sprintId: first.id }))
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   }, [form.status])
+
+  // When the project changes, a sprint picked for the previous project no
+  // longer fits: replace it with the new project's first sprint (or none),
+  // instead of silently submitting the old project's sprint.
+  useEffect(() => {
+    setForm((c) => {
+      if (c.sprintId === null) return c
+      const list = sprintsForProject(sprints, c.projectId)
+      if (list.some((s) => s.id === c.sprintId)) return c
+      return { ...c, sprintId: c.status === 'Backlog' ? null : (list[0]?.id ?? null) }
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to the project choice only
+  }, [form.projectId])
 
   function update(field, value) {
     setForm((c) => ({ ...c, [field]: value }))

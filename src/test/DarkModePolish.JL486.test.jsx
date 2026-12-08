@@ -4,7 +4,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 const css = (path) => readFileSync(resolve(__dirname, path), 'utf8')
@@ -68,7 +68,15 @@ vi.mock('../context/IssueContext', () => ({
   useIssues: () => ({ issues: ISSUES, handleMove: vi.fn(), handleCreate: vi.fn(), reloadIssues: vi.fn() }),
 }))
 vi.mock('../context/MemberContext', () => ({
-  useMembers: () => ({ profile: { full_name: 'Lee' }, members: [{ id: 1, name: 'Alice Doe' }, { id: 2, name: 'Bob Roe' }] }),
+  // Carol is in the workspace but not in project 1.
+  useMembers: () => ({ profile: { full_name: 'Lee' }, members: [{ id: 1, name: 'Alice Doe' }, { id: 2, name: 'Bob Roe' }, { id: 3, name: 'Carol Out' }] }),
+}))
+// A project backlog shows the project's members, not the whole workspace.
+vi.mock('../api/projectApi', () => ({
+  fetchProjectMembers: vi.fn(async () => [
+    { id: 1, name: 'Alice Doe', status: 'Active' },
+    { id: 2, name: 'Bob Roe', status: 'Active' },
+  ]),
 }))
 vi.mock('../api/issueConfigApi', () => ({ fetchProjectStatuses: vi.fn(async () => []), fetchProjectPriorities: vi.fn(async () => []) }))
 vi.mock('../api/labelApi', () => ({ fetchProjectLabels: vi.fn(async () => []) }))
@@ -94,11 +102,17 @@ describe('Backlog rendering', () => {
     expect(screen.getByText('(2 work items)')).toBeInTheDocument()
   })
 
-  it('colours each assignee chip by the person, with the shared accessible palette', () => {
+  it('colours each assignee chip by the person, with the shared accessible palette', async () => {
     renderBacklog()
-    const chip = screen.getByRole('button', { name: 'Filter by assignee Bob Roe' })
+    const chip = await screen.findByRole('button', { name: 'Filter by assignee Bob Roe' })
     const expected = avatarStyle('Bob Roe')
     expect(chip.style.background).toBe(expected.background)
     expect(chip.style.color).toBe(expected.color)
+  })
+
+  it("offers only the project's members, not other workspace members", async () => {
+    renderBacklog()
+    await screen.findByRole('button', { name: 'Filter by assignee Alice Doe' })
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Filter by assignee Carol Out' })).not.toBeInTheDocument())
   })
 })
