@@ -394,9 +394,10 @@ export function IssueDetailPage() {
     canLinkIssues,
     canVerifyRelease,
   } = usePermissions(issue?.projectId)
-  // The Assignee picker offers this issue's project team, not the whole
-  // workspace (the user-picker custom field still lists everyone).
-  const { members: projectTeam } = useProjectMembers(issue?.projectId)
+  // The Assignee picker offers the people who can work on this issue: its
+  // project team minus read-only roles (project Viewer, Release Monitor), not
+  // the whole workspace. The user-picker custom field still lists everyone.
+  const { assignable: projectTeam } = useProjectMembers(issue?.projectId)
 
   // JL-216 — drag-and-drop + paste-to-attach; reuses the base64 upload path.
   const {

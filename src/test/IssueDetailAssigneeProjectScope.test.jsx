@@ -175,21 +175,36 @@ describe('IssueDetailPage — Assignee picker is scoped to the project team', ()
     vi.clearAllMocks()
     mockHandleUpdate.mockResolvedValue(undefined)
     mockFetchProjectMembers.mockResolvedValue([
-      { id: 1, name: 'Test User', email: 'test@test.com', status: 'Active' },
-      { id: 2, name: 'Alice', email: 'alice@test.com', status: 'Active' },
-      { id: 4, name: 'Gone Gary', email: 'gary@test.com', status: 'Deactivated' },
+      { id: 1, name: 'Test User', email: 'test@test.com', status: 'Active', project_role: 'Lead', global_role: 'Member' },
+      { id: 2, name: 'Alice', email: 'alice@test.com', status: 'Active', project_role: 'Member', global_role: 'Member' },
+      { id: 4, name: 'Gone Gary', email: 'gary@test.com', status: 'Deactivated', project_role: 'Member', global_role: 'Member' },
+      { id: 5, name: 'Viewer Vic', email: 'vic@test.com', status: 'Active', project_role: 'Viewer', global_role: 'Member' },
+      { id: 6, name: 'Monitor Mo', email: 'mo@test.com', status: 'Active', project_role: 'Release Monitor', global_role: 'Member' },
+      // A workspace Admin can edit anywhere, whatever their project role.
+      { id: 7, name: 'Admin Ada', email: 'ada@test.com', status: 'Active', project_role: 'Viewer', global_role: 'Admin' },
     ])
   })
 
-  it("offers only the project's active members, not the whole workspace", async () => {
+  it("offers only the project's active members who can work on issues", async () => {
     const options = await openAssignee({ ...baseIssue, assignee: 'Alice' })
-    expect(options).toEqual(['', 'Test User', 'Alice'])
+    expect(options).toEqual(['', 'Test User', 'Alice', 'Admin Ada'])
     expect(options).not.toContain('Outsider Olga')
     expect(options).not.toContain('Gone Gary')
   })
 
+  it('leaves out project Viewers and Release Monitors', async () => {
+    const options = await openAssignee({ ...baseIssue, assignee: 'Alice' })
+    expect(options).not.toContain('Viewer Vic')
+    expect(options).not.toContain('Monitor Mo')
+  })
+
   it('keeps a current assignee who is not on the team selectable', async () => {
     const options = await openAssignee({ ...baseIssue, assignee: 'Outsider Olga' })
-    expect(options).toEqual(['', 'Outsider Olga', 'Test User', 'Alice'])
+    expect(options).toEqual(['', 'Outsider Olga', 'Test User', 'Alice', 'Admin Ada'])
+  })
+
+  it('keeps a current read-only assignee selectable as-is', async () => {
+    const options = await openAssignee({ ...baseIssue, assignee: 'Viewer Vic' })
+    expect(options).toEqual(['', 'Viewer Vic', 'Test User', 'Alice', 'Admin Ada'])
   })
 })

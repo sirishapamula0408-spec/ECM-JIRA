@@ -173,11 +173,16 @@ export function BacklogPage() {
   const { sprints: allSprints, handleCreateSprint: onCreateSprint, handleStartSprint: onStartSprint, handleUpdateSprint: onUpdateSprint, handleDeleteSprint: onDeleteSprint } = useSprints()
   const { profile, currentMember, members: workspaceMembers } = useMembers()
   const { projectId } = useParams()
-  // A project's backlog offers that project's people only — avatar filter,
-  // bulk-assign values and the bulk wizard all read `members`. The workspace
-  // list showed everyone in the workspace on every project.
-  const { members: projectMembers } = useProjectMembers(projectId)
+  // A project's backlog offers that project's people only. The workspace list
+  // showed everyone in the workspace on every project. The avatar filter reads
+  // `members` (everyone on the project); bulk-assign and the bulk wizard read
+  // `assignableMembers`, which leaves out read-only people (project Viewers and
+  // Release Monitors; workspace Viewers on the all-projects backlog).
+  const { members: projectMembers, assignable: projectAssignable } = useProjectMembers(projectId)
   const members = projectId ? projectMembers : (workspaceMembers || [])
+  const assignableMembers = projectId
+    ? projectAssignable
+    : members.filter((m) => m.role !== 'Viewer' && m.status !== 'Deactivated')
   // JL-165: only this project's sprints (and shared legacy ones).
   // JL-485: and only OPEN ones. A completed sprint used to stay on the Backlog
   // as a panel with a "Start sprint" button — and, as sprints[0], could even be
@@ -541,7 +546,7 @@ export function BacklogPage() {
     priority: bulkCatalog.priorities.map((name) => ({ value: name, label: name })),
     assignee: [
       { value: UNASSIGNED_VALUE, label: 'Unassigned' },
-      ...members.map((member) => ({ value: member.name, label: member.name })),
+      ...assignableMembers.map((member) => ({ value: member.name, label: member.name })),
     ],
     sprint: [
       { value: BACKLOG_VALUE, label: 'Backlog' },
@@ -840,7 +845,7 @@ export function BacklogPage() {
         open={showBulkWizard}
         onClose={() => setShowBulkWizard(false)}
         issueIds={liveSelectedIds}
-        members={members}
+        members={assignableMembers}
         sprints={openSprints}
         statuses={bulkCatalog.statuses}
         priorities={bulkCatalog.priorities}

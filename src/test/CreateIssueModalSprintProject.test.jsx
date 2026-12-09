@@ -33,6 +33,9 @@ vi.mock('../api/projectApi', () => ({
     : [
         { id: 21, name: 'Tp Lead', email: 'tp.lead@example.com', status: 'Active' },
         { id: 22, name: 'Tp Gone', email: 'tp.gone@example.com', status: 'Deactivated' },
+        // Read-only project roles cannot work on issues: not assignable.
+        { id: 23, name: 'Tp Viewer', email: 'tp.viewer@example.com', status: 'Active', project_role: 'Viewer', global_role: 'Member' },
+        { id: 24, name: 'Tp Monitor', email: 'tp.monitor@example.com', status: 'Active', project_role: 'Release Monitor', global_role: 'Member' },
       ])),
 }))
 vi.mock('../api/issueTypeSchemeApi', () => ({
@@ -95,7 +98,8 @@ describe('Create Issue modal — project and sprint', () => {
     expect(assigneeSelect().value).toBe('Ecm Dev')
 
     fireEvent.change(selectWithOption(/Test Project/), { target: { value: '9' } })
-    // Deactivated members are left out; the other project's people are gone.
+    // Deactivated members, project Viewers and Release Monitors are left out;
+    // the other project's people are gone.
     await waitFor(() => expect(names()).toEqual(['Tp Lead']))
     expect(assigneeSelect().value).toBe('Tp Lead')
 

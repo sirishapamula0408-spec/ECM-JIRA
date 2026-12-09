@@ -115,8 +115,9 @@ export function CreateIssueModal({ onClose }) {
     return () => { cancelled = true }
   }, [form.projectId])
 
-  // The Assignee list is the chosen project's team, not every workspace member.
-  const { members: team } = useProjectMembers(form.projectId)
+  // The Assignee list is the chosen project's team (minus read-only roles),
+  // not every workspace member.
+  const { assignable: team } = useProjectMembers(form.projectId)
 
   // Once the team is known, keep the assignee only if they are on it; otherwise
   // default to the signed-in user when they are on the team, else the first
