@@ -30,6 +30,7 @@ vi.mock('../api/issueApi', () => ({
 }))
 vi.mock('../api/projectApi', () => ({
   fetchProjectById: vi.fn().mockResolvedValue({ name: 'Test Project' }),
+  fetchProjectMembers: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('../api/watcherApi', () => ({
   fetchWatchers: vi.fn().mockResolvedValue({ isWatching: false, count: 0, watchers: [] }),

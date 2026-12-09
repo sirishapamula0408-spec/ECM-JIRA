@@ -26,6 +26,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useAttachmentDropZone } from '../../hooks/useAttachmentDropZone'
 import { usePluginContributions } from '../../hooks/usePluginContributions'
 import { useRecentIssues } from '../../hooks/useRecentIssues'
+import { useProjectMembers } from '../../hooks/useProjectMembers'
 import { timeAgo } from '../../utils/timeAgo'
 import { getRealtimeClient } from '../../services/realtimeClient'
 import { MentionInput, MentionText } from '../../components/mentions/MentionInput'
@@ -393,6 +394,9 @@ export function IssueDetailPage() {
     canLinkIssues,
     canVerifyRelease,
   } = usePermissions(issue?.projectId)
+  // The Assignee picker offers this issue's project team, not the whole
+  // workspace (the user-picker custom field still lists everyone).
+  const { members: projectTeam } = useProjectMembers(issue?.projectId)
 
   // JL-216 — drag-and-drop + paste-to-attach; reuses the base64 upload path.
   const {
@@ -2194,7 +2198,12 @@ export function IssueDetailPage() {
                   >
                     <select className="id-inline-select" value={issue.assignee || ''} onChange={onChangeAssignee} autoFocus>
                       <option value="">Unassigned</option>
-                      {members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                      {/* Keep a current assignee who is not on the team (or
+                          the team is still loading) selectable as-is. */}
+                      {issue.assignee && !projectTeam.some((m) => m.name === issue.assignee) && (
+                        <option value={issue.assignee}>{issue.assignee}</option>
+                      )}
+                      {projectTeam.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                     </select>
                   </InlineField>
                   {/* JL-284: "Assign to me" is a write action — gated by canEditIssue */}

@@ -25,7 +25,7 @@ import { SprintDialog } from '../../components/issues/SprintDialog'
 import { bulkChangeIssues } from '../../api/issueApi'
 import { fetchProjectStatuses, fetchProjectPriorities } from '../../api/issueConfigApi'
 import { fetchProjectLabels } from '../../api/labelApi'
-import { fetchProjectMembers } from '../../api/projectApi'
+import { useProjectMembers } from '../../hooks/useProjectMembers'
 import { fetchProjectDependencies } from '../../api/dependencyApi'
 import { watchIssue, unwatchIssue } from '../../api/watcherApi'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -175,25 +175,9 @@ export function BacklogPage() {
   const { projectId } = useParams()
   // A project's backlog offers that project's people only — avatar filter,
   // bulk-assign values and the bulk wizard all read `members`. The workspace
-  // list showed everyone in the workspace on every project. Keyed by project
-  // so a stale list never shows while another project's members load.
-  const [projectMembers, setProjectMembers] = useState({ projectId: null, list: [] })
-  useEffect(() => {
-    if (!projectId) return undefined
-    let cancelled = false
-    fetchProjectMembers(projectId)
-      .then((rows) => {
-        if (cancelled) return
-        const list = (Array.isArray(rows) ? rows : []).filter((m) => m && m.status !== 'Deactivated')
-        setProjectMembers({ projectId, list })
-      })
-      .catch(() => { if (!cancelled) setProjectMembers({ projectId, list: [] }) })
-    return () => { cancelled = true }
-  }, [projectId])
-  const members = useMemo(() => {
-    if (!projectId) return workspaceMembers || []
-    return projectMembers.projectId === projectId ? projectMembers.list : []
-  }, [projectId, projectMembers, workspaceMembers])
+  // list showed everyone in the workspace on every project.
+  const { members: projectMembers } = useProjectMembers(projectId)
+  const members = projectId ? projectMembers : (workspaceMembers || [])
   // JL-165: only this project's sprints (and shared legacy ones).
   // JL-485: and only OPEN ones. A completed sprint used to stay on the Backlog
   // as a panel with a "Start sprint" button — and, as sprints[0], could even be

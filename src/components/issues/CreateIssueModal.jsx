@@ -5,7 +5,8 @@ import { useMembers } from '../../context/MemberContext'
 import { useSprints } from '../../context/SprintContext'
 import { useAppData } from '../../context/AppDataContext'
 import { useAuth } from '../../context/AuthContext'
-import { fetchProjects, fetchProjectMembers } from '../../api/projectApi'
+import { fetchProjects } from '../../api/projectApi'
+import { useProjectMembers } from '../../hooks/useProjectMembers'
 import { fetchProjectIssueTypes } from '../../api/issueTypeSchemeApi'
 import { ISSUE_STATUSES, ISSUE_TYPES, PRIORITIES } from '../../constants'
 import { RichTextEditor } from './RichTextEditor'
@@ -115,30 +116,14 @@ export function CreateIssueModal({ onClose }) {
   }, [form.projectId])
 
   // The Assignee list is the chosen project's team, not every workspace member.
-  // Keyed by project so a previous project's team never shows while the next
-  // one loads.
-  const [projectTeam, setProjectTeam] = useState({ projectId: null, list: [] })
-  useEffect(() => {
-    if (!form.projectId) return undefined
-    let cancelled = false
-    const projectId = form.projectId
-    fetchProjectMembers(projectId)
-      .then((rows) => {
-        if (cancelled) return
-        const list = (Array.isArray(rows) ? rows : []).filter((m) => m && m.name && m.status !== 'Deactivated')
-        setProjectTeam({ projectId, list })
-      })
-      .catch(() => { if (!cancelled) setProjectTeam({ projectId, list: [] }) })
-    return () => { cancelled = true }
-  }, [form.projectId])
-  const team = projectTeam.projectId === form.projectId ? projectTeam.list : []
+  const { members: team } = useProjectMembers(form.projectId)
 
   // Once the team is known, keep the assignee only if they are on it; otherwise
   // default to the signed-in user when they are on the team, else the first
   // member. A project with no members leaves the current value alone.
   useEffect(() => {
-    if (projectTeam.projectId !== form.projectId || projectTeam.list.length === 0) return
-    const list = projectTeam.list
+    if (team.length === 0) return
+    const list = team
     const myEmail = String(currentMember?.email || authUser?.email || '').toLowerCase()
     setForm((c) => {
       if (list.some((m) => m.name === c.assignee)) return c
@@ -146,7 +131,7 @@ export function CreateIssueModal({ onClose }) {
       return { ...c, assignee: (me || list[0]).name }
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to the team loading only
-  }, [projectTeam])
+  }, [team])
 
   // When profile loads after mount, default assignee.
   // JL-407: `form.assignee` is read but deliberately not a dependency. It is a
