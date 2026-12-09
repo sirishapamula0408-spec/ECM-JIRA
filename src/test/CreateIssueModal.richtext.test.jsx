@@ -24,6 +24,7 @@ vi.mock('../context/AuthContext', () => ({
 }))
 vi.mock('../api/projectApi', () => ({
   fetchProjects: vi.fn().mockResolvedValue([{ id: 1, name: 'Test Project', key: 'TP' }]),
+  fetchProjectMembers: vi.fn().mockResolvedValue([]),
 }))
 
 import { CreateIssueModal } from '../components/issues/CreateIssueModal'

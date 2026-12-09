@@ -13,6 +13,7 @@ vi.mock('../api/projectApi', () => ({
     { id: 1, name: 'ECM Platform', key: 'ECM' },
     { id: 9, name: 'Test Project', key: 'TP' },
   ]),
+  fetchProjectMembers: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('../api/issueTypeSchemeApi', () => ({
   fetchProjectIssueTypes: vi.fn().mockResolvedValue({ allowedTypes: ['Story', 'Bug', 'Task'], defaultType: 'Story' }),

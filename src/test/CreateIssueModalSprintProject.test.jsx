@@ -27,6 +27,13 @@ vi.mock('../api/projectApi', () => ({
     { id: 1, name: 'ECM Platform', key: 'ECM' },
     { id: 9, name: 'Test Project', key: 'TP' },
   ]),
+  // Each project's team; the Assignee list must show only the chosen one's.
+  fetchProjectMembers: vi.fn(async (projectId) => (Number(projectId) === 1
+    ? [{ id: 11, name: 'Ecm Dev', email: 'ecm.dev@example.com', status: 'Active' }]
+    : [
+        { id: 21, name: 'Tp Lead', email: 'tp.lead@example.com', status: 'Active' },
+        { id: 22, name: 'Tp Gone', email: 'tp.gone@example.com', status: 'Deactivated' },
+      ])),
 }))
 vi.mock('../api/issueTypeSchemeApi', () => ({
   fetchProjectIssueTypes: vi.fn().mockResolvedValue({ allowedTypes: ['Epic', 'Story', 'Bug', 'Task', 'Sub-task'], defaultType: 'Story' }),
@@ -78,6 +85,22 @@ describe('Create Issue modal — project and sprint', () => {
     fireEvent.change(selectWithOption('Backlog'), { target: { value: 'To Do' } })
     const payload = await submitAndGetPayload(container)
     expect(payload).toMatchObject({ projectId: 1, status: 'To Do', sprintId: 7 })
+  })
+
+  it("the Assignee list is the chosen project's team only, and follows a project change", async () => {
+    const { container } = await openModal()
+    const assigneeSelect = () => container.querySelectorAll('.create-issue-row select')[0]
+    const names = () => [...assigneeSelect().options].map((o) => o.textContent)
+    await waitFor(() => expect(names()).toEqual(['Ecm Dev']))
+    expect(assigneeSelect().value).toBe('Ecm Dev')
+
+    fireEvent.change(selectWithOption(/Test Project/), { target: { value: '9' } })
+    // Deactivated members are left out; the other project's people are gone.
+    await waitFor(() => expect(names()).toEqual(['Tp Lead']))
+    expect(assigneeSelect().value).toBe('Tp Lead')
+
+    const payload = await submitAndGetPayload(container)
+    expect(payload).toMatchObject({ projectId: 9, assignee: 'Tp Lead' })
   })
 
   it('changing the project replaces a sprint picked for the previous project', async () => {
