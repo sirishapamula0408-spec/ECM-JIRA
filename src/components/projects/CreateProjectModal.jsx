@@ -5,6 +5,7 @@ import { createProject, uploadProjectLogo } from '../../api/projectApi'
 import { projectLogoProblem, PROJECT_LOGO_TYPES } from '../../utils/projectLogo'
 import { displayNameFromEmail } from '../../utils/helpers'
 import './CreateProjectModal.css'
+import { useBackdropClose } from '../../hooks/useBackdropClose'
 
 export function CreateProjectModal({ onClose, onProjectCreated }) {
   const { members, profile } = useMembers()
@@ -131,8 +132,9 @@ export function CreateProjectModal({ onClose, onProjectCreated }) {
     }
   }
 
+  const backdrop = useBackdropClose(onClose)
   return (
-    <div className="overlay" role="presentation" onClick={onClose}>
+    <div className="overlay" role="presentation" {...backdrop}>
       <form
         className="create-project-modal"
         onClick={(e) => e.stopPropagation()}

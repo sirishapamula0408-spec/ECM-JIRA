@@ -1,5 +1,6 @@
 import './AddGadgetModal.css'
 import { useModalDialog } from '../../hooks/useModalDialog'
+import { useBackdropClose } from '../../hooks/useBackdropClose'
 
 const GADGET_TYPES = [
   {
@@ -113,8 +114,9 @@ export function AddGadgetModal({ onAdd, onClose }) {
     onClose()
   }
 
+  const backdrop = useBackdropClose(onClose)
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay" {...backdrop}>
       {/* JL-367: role/aria-modal/aria-labelledby make the container visible
           to assistive tech; useModalDialog supplies Escape + focus trapping. */}
       <div

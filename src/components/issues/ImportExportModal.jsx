@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { downloadProjectExport, importIssues, readCsvFile, CsvReadError } from '../../api/importExportApi'
 import './ImportExportModal.css'
+import { useBackdropClose } from '../../hooks/useBackdropClose'
 
 export function ImportExportModal({ projectId, onClose, onImported, canImport = true, initialTab = 'export' }) {
   // JL-288: Viewers (canImport=false) may only export. Force the Export tab and
@@ -114,8 +115,9 @@ export function ImportExportModal({ projectId, onClose, onImported, canImport = 
     }
   }
 
+  const backdrop = useBackdropClose(onClose)
   return (
-    <div className="ie-overlay" onClick={onClose}>
+    <div className="ie-overlay" {...backdrop}>
       <div className="ie-modal" onClick={(e) => e.stopPropagation()}>
         <div className="ie-header">
           <h3>{canImport ? 'Import / Export issues' : 'Export issues'}</h3>

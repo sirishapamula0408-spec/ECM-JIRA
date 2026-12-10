@@ -14,6 +14,7 @@ import './CreateIssueModal.css'
 import { avatarStyle } from '../../utils/avatarColour'
 import { sprintsForProject } from '../../utils/sprints'
 import { canCreateInProject } from '../../hooks/usePermissions'
+import { useBackdropClose } from '../../hooks/useBackdropClose'
 
 const TYPE_META = {
   Epic:       { icon: '\u{1F3F0}', label: 'Epic' },
@@ -227,8 +228,9 @@ export function CreateIssueModal({ onClose }) {
     }
   }
 
+  const backdrop = useBackdropClose(onClose)
   return (
-    <div className="overlay" role="presentation" onClick={onClose}>
+    <div className="overlay" role="presentation" {...backdrop}>
       <form
         className="create-issue-modal"
         onClick={(e) => e.stopPropagation()}
