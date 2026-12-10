@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, matchPath } from 'react-router-dom'
 import { fetchProjectById } from '../../api/projectApi'
 import { useSprints } from '../../context/SprintContext'
+import { IssueContext } from '../../context/IssueContext'
+import { issueMatchesRef } from '../../utils/issueRef'
 import { TopNavIcon } from '../icons/TopNavIcon'
 import './ProjectTopPanel.css'
 import { sprintsForProject } from '../../utils/sprints'
@@ -64,9 +66,20 @@ export function ProjectTopPanel({ hasProjects }) {
   // Detect project context from URL
   const projectMatch = matchPath('/projects/:projectId/*', location.pathname)
   const projectId = projectMatch?.params?.projectId
+  // An issue page (/browse/KEY, /issues/:id) has no project in its URL, but
+  // the issue belongs to one. Without this the tabs there pointed at the
+  // unscoped /list, /backlog and /reports, which a restricted Member or Viewer
+  // may not open (JL-196), so clicking List from an issue landed on the
+  // Dashboard. The tabs follow the issue's project; the breadcrumb does not,
+  // because the issue page draws its own.
+  const issues = useContext(IssueContext)?.issues || []
+  const issueMatch = matchPath('/browse/:issueRef', location.pathname) || matchPath('/issues/:issueRef', location.pathname)
+  const issueRef = issueMatch?.params?.issueRef
+  const issueProjectId = issueRef ? issues.find((issue) => issueMatchesRef(issue, issueRef))?.projectId : null
+  const tabProjectId = projectId || (issueProjectId != null ? String(issueProjectId) : undefined)
   // JL-165: "Active sprints" is offered when THIS project has one running,
   // not when any project in the system does.
-  const hasActiveSprint = sprintsForProject(sprints, projectId).some((s) => s?.isStarted)
+  const hasActiveSprint = sprintsForProject(sprints, tabProjectId).some((s) => s?.isStarted)
 
   // Fetch project name when project context is detected
   useEffect(() => {
@@ -88,7 +101,7 @@ export function ProjectTopPanel({ hasProjects }) {
   const currentViewLabel = projectViewLabel(location.pathname, projectId)
 
   // Build nav items — prefix with project path when a project is active
-  const prefix = projectId ? `/projects/${projectId}` : ''
+  const prefix = tabProjectId ? `/projects/${tabProjectId}` : ''
 
   // JL-456: Timeline and Wiki were removed from this strip to shorten it.
   //
@@ -103,7 +116,7 @@ export function ProjectTopPanel({ hasProjects }) {
   // versions, search, issue links, and server/routes/wiki.js) behind a URL
   // nobody could reach by clicking.
   const items = [
-    { id: 'summary', label: 'Summary', path: projectId ? `/projects/${projectId}` : '/dashboard', icon: 'summary' },
+    { id: 'summary', label: 'Summary', path: tabProjectId ? `/projects/${tabProjectId}` : '/dashboard', icon: 'summary' },
     { id: 'backlog', label: 'Backlog', path: `${prefix}/backlog`, icon: 'backlog' },
     // JL-460: only when a sprint is actually started. Sprints are started from
     // the Backlog, so hiding this costs no route to creating one.
@@ -111,24 +124,24 @@ export function ProjectTopPanel({ hasProjects }) {
       ? [{ id: 'active-sprints', label: 'Active sprints', path: `${prefix}/active-sprint`, icon: 'active-sprints' }]
       : []),
     { id: 'reports', label: 'Reports', path: `${prefix}/reports`, icon: 'reports' },
-    { id: 'list', label: 'List', path: projectId ? `${prefix}/list` : '/list', icon: 'list' },
+    { id: 'list', label: 'List', path: tabProjectId ? `${prefix}/list` : '/list', icon: 'list' },
     // JL-222: project-scoped tabs (only shown when inside a project)
     // JL-488: Releases had no link anywhere (the launch sidebar hides it), so
     // nobody, Release Monitors included, could find the page or its release check.
-    ...(projectId
+    ...(tabProjectId
       ? [{ id: 'releases', label: 'Releases', path: `${prefix}/releases`, icon: 'releases' },
         { id: 'settings', label: 'Settings', path: `${prefix}/settings`, icon: 'settings' }]
       : []),
   ]
 
   const isPathActive = (path, id) => {
-    if (!projectId) {
+    if (!tabProjectId) {
       if (id === 'summary') return location.pathname === '/dashboard'
       return location.pathname === path || location.pathname.startsWith(path + '/')
     }
     // Project-scoped: Summary is only active on exact project path
     if (id === 'summary') {
-      return location.pathname === `/projects/${projectId}`
+      return location.pathname === `/projects/${tabProjectId}`
     }
     return location.pathname === path || location.pathname.startsWith(path + '/')
   }
