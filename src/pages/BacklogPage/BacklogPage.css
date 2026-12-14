@@ -49,6 +49,7 @@
 
 .backlog-toolbar-left .backlog-sort-select {
   flex-shrink: 0;
+  height: 36px;
 }
 
 .backlog-bulk {
@@ -75,14 +76,19 @@
 .bulk-status-select {
   width: auto;
   min-width: 126px;
-  height: 30px;
+  /* JL-496: the shared 36px select height. */
+  height: 36px;
   font-size: var(--font-size-sm);
 }
 
+/* JL-496: 220px so the placeholder reads "Search backlog..." rather than
+   "Search backlo"; border-box so 36px is the outer height, matching the
+   selects beside it. */
 .backlog-search-input {
-  width: 120px;
-  min-width: 120px;
-  height: 32px;
+  box-sizing: border-box;
+  width: 220px;
+  min-width: 220px;
+  height: 36px;
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
 }

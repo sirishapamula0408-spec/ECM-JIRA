@@ -654,7 +654,6 @@ body.col-resizing * {
   letter-spacing: 0.02em;
   color: var(--list-text);
   cursor: pointer;
-  appearance: auto;
 }
 
 .jira-list-status-select:hover {

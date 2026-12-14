@@ -2117,8 +2117,11 @@ export function IssueDetailPage() {
                 className="id-status-select"
                 value={issue.status}
                 onChange={(e) => handleStatusSelect(e.target.value)}
+                // JL-496: backgroundColor, not the background shorthand. An
+                // inline shorthand resets background-image, which is where
+                // shared.css draws the select's only chevron.
                 style={{
-                  background: issue.status === 'Done' ? '#e3fcef' : issue.status === 'In Progress' ? '#deebff' : issue.status === 'Code Review' ? '#eae6ff' : '#dfe1e6',
+                  backgroundColor: issue.status === 'Done' ? '#e3fcef' : issue.status === 'In Progress' ? '#deebff' : issue.status === 'Code Review' ? '#eae6ff' : '#dfe1e6',
                   color: issue.status === 'Done' ? '#006644' : issue.status === 'In Progress' ? '#0052cc' : issue.status === 'Code Review' ? '#5243aa' : '#42526e',
                 }}
               >

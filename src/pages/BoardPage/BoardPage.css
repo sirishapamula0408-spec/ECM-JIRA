@@ -383,6 +383,12 @@ body.board-col-resizing {
   color: var(--board-text-muted);
 }
 
+/* JL-496: the toolbar select takes the shared 36px height; its chevron and
+   padding-right come from shared.css. */
+.board-swimlane-control select {
+  height: 36px;
+}
+
 .board-swimlane-control select,
 .board-settings-row select,
 .board-settings-row input {

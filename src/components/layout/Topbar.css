@@ -309,7 +309,6 @@
   color: var(--text-subtle, #626f86);
 }
 .topbar-workspace-select {
-  appearance: auto;
   max-width: 180px;
   padding: 4px 8px;
   border: 1px solid var(--border-color, #dfe1e6);

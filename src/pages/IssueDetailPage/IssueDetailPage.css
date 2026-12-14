@@ -977,7 +977,6 @@
   text-transform: uppercase;
   letter-spacing: var(--letter-spacing-caps);
   cursor: pointer;
-  appearance: auto;
   outline: none;
 }
 

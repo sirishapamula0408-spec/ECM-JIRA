@@ -479,6 +479,49 @@ textarea {
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/*
+ * JL-496 — one select treatment for every hand-rolled <select>.
+ *
+ * Native selects drew the platform arrow, and pages that wanted their own
+ * look added a second caret beside it or squeezed the arrow into the text, so
+ * the audit found carets wrapping under the value (Backlog "Sort: Default",
+ * Board Swimlanes, Users Role/Status, List "Rows per page") and two arrows on
+ * one control. Every native select now has no platform arrow, one chevron
+ * drawn as a background, room reserved for it, and a value that stays on one
+ * line (ellipsis, never a wrap). Height is left to the base padding (36px
+ * outside) and to contexts that size their own: a global height would resize
+ * every dense select (status chips in tables, the top-bar workspace switcher).
+ *
+ * The selector is deliberately heavier than a page's ".foo select": page
+ * rules restate the padding and background shorthands, which would otherwise
+ * reset the chevron and the space reserved for it. MUI's NativeSelect draws
+ * its own icon, so it is excluded, or it would show two.
+ */
+select:not([multiple]):not([size]):not(.MuiNativeSelect-select) {
+  appearance: none;
+  background-image: var(--jira-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 16px 16px;
+  padding-right: 30px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * JL-496 — MUI's small outlined NativeSelect (the Backlog sort, the Users
+ * Role/Status filters) is 1.4375em + 2 × 8.5px = 37px at the 14px base, one
+ * pixel off the 36px line every other toolbar control sits on. The outline is
+ * an absolutely positioned fieldset that adds no height, so the select's own
+ * box is the control: 20px + 2 × 8px = 36.
+ */
+.MuiOutlinedInput-root.MuiInputBase-sizeSmall .MuiNativeSelect-select {
+  height: 20px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
 input:focus,
 select:focus,
 textarea:focus {
