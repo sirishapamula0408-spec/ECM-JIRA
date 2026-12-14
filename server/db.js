@@ -2403,6 +2403,11 @@ export async function initializeDatabase() {
       revoked BOOLEAN NOT NULL DEFAULT FALSE
     )
   `)
+  // JL-494: when the session's JWT expires. Without it an expired session was
+  // never told apart from a live one, and the Profile page listed every
+  // non-revoked row ever created (428 for one user) as active. NULL on rows
+  // from before this column: see SESSION_EXPIRY_SQL in routes/sessions.js.
+  await pool.query('ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ')
   await pool.query('CREATE INDEX IF NOT EXISTS idx_user_sessions_email ON user_sessions(user_email)')
   await pool.query('CREATE INDEX IF NOT EXISTS idx_user_sessions_jti ON user_sessions(jti)')
 

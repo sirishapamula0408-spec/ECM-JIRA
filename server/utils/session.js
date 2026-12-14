@@ -18,6 +18,7 @@
  * header needs no CSRF token — a cross-site page cannot set that header.
  */
 import crypto from 'node:crypto'
+import jwt from 'jsonwebtoken'
 import { run } from '../db.js'
 import { cookieSecure } from '../config.js'
 import { issueToken } from './authToken.js'
@@ -84,21 +85,24 @@ export function clearSessionCookies(res) {
  */
 export async function startSession(req, res, user, { remember = false, expiresIn } = {}) {
   const jti = crypto.randomUUID()
+  // JL-494: mint first, so the row can record the token's own expiry.
+  const token = issueToken(user, expiresIn || (remember ? '30d' : '1d'), { jti })
+  const exp = jwt.decode(token)?.exp
   try {
     await run(
-      'INSERT INTO user_sessions (user_email, jti, user_agent, ip) VALUES (?, ?, ?, ?)',
+      'INSERT INTO user_sessions (user_email, jti, user_agent, ip, expires_at) VALUES (?, ?, ?, ?, ?)',
       [
         user.email,
         jti,
         req.headers?.['user-agent'] || null,
         req.ip || req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || null,
+        Number.isFinite(exp) ? new Date(exp * 1000).toISOString() : null,
       ],
     )
   } catch (err) {
     // Best-effort, as before: never block a sign-in on the session table.
     console.error(`[auth] Failed to record session for ${user.email}: ${err.message}`)
   }
-  const token = issueToken(user, expiresIn || (remember ? '30d' : '1d'), { jti })
   setSessionCookies(res, token, { remember })
   return token
 }

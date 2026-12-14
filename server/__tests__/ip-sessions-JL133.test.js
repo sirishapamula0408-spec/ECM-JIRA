@@ -154,7 +154,8 @@ describe('GET /api/sessions', () => {
     // Only the caller's own, non-revoked sessions are queried.
     expect(all).toHaveBeenCalledWith(
       expect.stringMatching(/FROM user_sessions[\s\S]*revoked = FALSE/i),
-      ['user@gmail.com'],
+      // JL-494: the second parameter orders the current session first.
+      ['user@gmail.com', 'jti-current'],
     )
   })
 })

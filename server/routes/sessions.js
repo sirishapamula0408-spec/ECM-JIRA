@@ -39,32 +39,63 @@ export function parseUserAgent(ua) {
   return { browser, os }
 }
 
-// GET /api/sessions — the caller's own active (non-revoked) sessions/devices.
+/**
+ * JL-494: when a session stops being usable. Rows recorded since JL-494 carry
+ * the JWT's own expiry; older rows have none, so they are given the longest
+ * lifetime startSession ever issues (30 days, "remember me"). That can only
+ * over-count a legacy session as active for a few weeks, never hide a live one.
+ */
+export const SESSION_EXPIRY_SQL = "COALESCE(expires_at, created_at + INTERVAL '30 days')"
+
+/** History is for recognising a device, not an audit trail: the last 50. */
+export const SESSION_HISTORY_LIMIT = 50
+
+function toSession(r, req) {
+  const { browser, os } = parseUserAgent(r.user_agent)
+  return {
+    id: r.id,
+    ip: r.ip,
+    userAgent: r.user_agent,
+    browser,
+    os,
+    createdAt: r.created_at,
+    lastSeenAt: r.last_seen_at,
+    expiresAt: r.expires_at ?? null,
+    // Flag the session backing the token used for THIS request.
+    current: Boolean(req.user.jti && r.jti === req.user.jti),
+  }
+}
+
+// GET /api/sessions — the caller's own active sessions/devices: not revoked
+// and (JL-494) not expired. The current session is listed first.
 router.get('/', asyncHandler(async (req, res) => {
   const rows = await all(
-    `SELECT id, jti, user_agent, ip, created_at, last_seen_at, revoked
+    `SELECT id, jti, user_agent, ip, created_at, last_seen_at, expires_at, revoked
      FROM user_sessions
      WHERE LOWER(user_email) = LOWER(?) AND revoked = FALSE
-     ORDER BY last_seen_at DESC NULLS LAST, created_at DESC`,
+       AND ${SESSION_EXPIRY_SQL} > NOW()
+     ORDER BY (jti = ?) DESC NULLS LAST, last_seen_at DESC NULLS LAST, created_at DESC`,
+    [req.user.email, req.user.jti || ''],
+  )
+  res.json((rows || []).map((r) => toSession(r, req)))
+}))
+
+// GET /api/sessions/history — JL-494: the caller's ended sessions (signed out,
+// revoked or expired), newest first, capped at SESSION_HISTORY_LIMIT.
+router.get('/history', asyncHandler(async (req, res) => {
+  const rows = await all(
+    `SELECT id, jti, user_agent, ip, created_at, last_seen_at, expires_at, revoked
+     FROM user_sessions
+     WHERE LOWER(user_email) = LOWER(?)
+       AND (revoked = TRUE OR ${SESSION_EXPIRY_SQL} <= NOW())
+     ORDER BY created_at DESC
+     LIMIT ${SESSION_HISTORY_LIMIT}`,
     [req.user.email],
   )
-
-  const sessions = (rows || []).map((r) => {
-    const { browser, os } = parseUserAgent(r.user_agent)
-    return {
-      id: r.id,
-      ip: r.ip,
-      userAgent: r.user_agent,
-      browser,
-      os,
-      createdAt: r.created_at,
-      lastSeenAt: r.last_seen_at,
-      // Flag the session backing the token used for THIS request.
-      current: Boolean(req.user.jti && r.jti === req.user.jti),
-    }
-  })
-
-  res.json(sessions)
+  res.json((rows || []).map((r) => ({
+    ...toSession(r, req),
+    endedReason: r.revoked ? 'revoked' : 'expired',
+  })))
 }))
 
 // DELETE /api/sessions/:id — revoke a single session. Owner only.

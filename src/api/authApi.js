@@ -83,6 +83,11 @@ export function fetchSessions() {
   return api('/api/sessions')
 }
 
+// JL-494: ended sessions (signed out, revoked or expired), newest 50.
+export function fetchSessionHistory() {
+  return api('/api/sessions/history')
+}
+
 export function revokeSession(id) {
   return api(`/api/sessions/${id}`, { method: 'DELETE' })
 }

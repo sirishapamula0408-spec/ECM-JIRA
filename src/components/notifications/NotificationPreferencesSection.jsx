@@ -81,7 +81,7 @@ export function NotificationPreferencesSection() {
       {loading && <p style={{ color: 'var(--text-subtle, #6b778c)' }}>Loading preferences...</p>}
 
       {prefs && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 420, marginTop: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>
           <FormControlLabel
             control={
               <Switch

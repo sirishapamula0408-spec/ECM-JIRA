@@ -92,9 +92,44 @@
   line-height: var(--line-height-sm);
 }
 
+/* JL-494: a column, not a row. As a row flexbox every section's heading,
+   intro text and controls sat side by side as three columns, which squeezed
+   the notification switches into a ~420px strip on the right, centred
+   vertically against a much taller block. */
 .profile-form-panel {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  /* Children keep their own width (a button stays a button); the blocks
+     that should span the panel opt in below. */
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.profile-form-panel > h3,
+.profile-form-panel > p,
+.profile-form-panel > .profile-grid,
+.profile-form-panel > .sessions-head,
+.profile-form-panel > .sessions-table,
+.profile-form-panel > .sessions-pager,
+.profile-form-panel > .sessions-history {
+  align-self: stretch;
+}
+
+.profile-form-panel > h3,
+.profile-form-panel > p {
+  margin-top: 0;
+}
+
+/* JL-494: switch and checkbox labels are sentence-case body text. The global
+   `label` rule in shared.css (uppercase, small, muted) is meant for the
+   caption above a text field; MUI's FormControlLabel renders a <label> too and
+   inherited it, so every toggle read as a shouted caption. (The global rule
+   itself is JL-497.) */
+.profile-form-panel .MuiFormControlLabel-root {
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--jira-text);
+  font-weight: var(--font-weight-regular);
 }
 
 .profile-email-input {
@@ -114,4 +149,101 @@
   grid-template-columns: 1fr 1fr 180px auto;
   gap: 8px;
   margin: 10px 0;
+}
+
+/* ── JL-494: Active sessions & devices ──
+   Replaces the inline styles the section used to carry, so the table follows
+   the theme tokens (and dark mode) like the rest of the page. */
+.sessions-panel {
+  margin-top: 24px;
+}
+
+.sessions-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sessions-revoke-all {
+  color: var(--jira-danger, #ae2a19);
+  flex-shrink: 0;
+}
+
+.sessions-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.sessions-table th {
+  text-align: left;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--jira-text-muted);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--jira-border);
+}
+
+.sessions-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--jira-border);
+  vertical-align: middle;
+}
+
+.sessions-row-current td {
+  background: var(--jira-selected-bg, #e9f2ff);
+}
+
+.sessions-current-pill {
+  margin-left: 8px;
+}
+
+.sessions-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sessions-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: var(--font-size-sm);
+  color: var(--jira-text-muted);
+}
+
+.sessions-history {
+  margin-top: 20px;
+}
+
+.sessions-history summary {
+  cursor: pointer;
+  font-weight: var(--font-weight-semibold);
+  color: var(--jira-text);
+}
+
+.sessions-muted {
+  color: var(--jira-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.sessions-error {
+  color: var(--jira-danger, #ae2a19);
+}
+
+/* Header text for the actions column: read by screen readers, not shown. */
+.sessions-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app-theme-dark .sessions-row-current td {
+  background: rgba(76, 154, 255, 0.12);
 }
