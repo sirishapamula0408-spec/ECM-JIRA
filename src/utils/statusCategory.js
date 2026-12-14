@@ -143,3 +143,33 @@ export function priorityTokenName(priority) {
   if (name === 'medium' || name === 'normal') return 'medium'
   return 'low'
 }
+
+/**
+ * JL-492: the order of a board's default columns.
+ *
+ * Columns used to follow the project-statuses `position`, and in practice that
+ * puts Done in the middle: Done was seeded at position 4, and the QA statuses a
+ * project adds later (In Testing, In Rework, In UAT) land after it. The audit
+ * found DONE fourth on the BPCL board, ahead of three statuses that lead to it.
+ *
+ * Only the terminal statuses move: everything else keeps the workflow order
+ * (a project's own position is still the best signal we have for the open
+ * statuses, and some projects tag a QA status as a to-do category, so sorting
+ * by category would scramble them). Done-category statuses go to the end,
+ * cancellations after them. Stable, so ties keep their workflow order.
+ *
+ * @param {string[]} names        status names in workflow order
+ * @param {object}   [categoryMap] name -> category from the project-statuses API
+ */
+export function orderStatusesForBoard(names, categoryMap) {
+  const rank = (name) => {
+    const category = resolveStatusCategory(name, categoryMap)
+    if (category === 'cancelled') return 2
+    if (category === 'done') return 1
+    return 0
+  }
+  return (names || [])
+    .map((name, index) => ({ name, index, rank: rank(name) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.name)
+}

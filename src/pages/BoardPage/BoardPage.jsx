@@ -12,7 +12,7 @@ import { CopyButton } from '../../components/common/CopyButton'
 import { StatusLozenge } from '../../components/common/StatusLozenge'
 import { IssueTypeIcon } from '../../components/icons/IssueTypeIcon'
 import { avatarStyle } from '../../utils/avatarColour'
-import { defaultCategoryForStatus, isCancelStatus } from '../../utils/statusCategory'
+import { defaultCategoryForStatus, isCancelStatus, orderStatusesForBoard } from '../../utils/statusCategory'
 import './BoardPage.css'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useConfirm } from '../../components/common/useConfirm'
@@ -26,7 +26,9 @@ const SWIMLANE_OPTIONS = [
 ]
 
 // JL-310: minimum resizable column width (px) and localStorage key builder.
-const MIN_COL_WIDTH = 200
+// JL-492: matches the CSS min-width, so a drag cannot shrink a column below
+// the width at which card titles and status lozenges stay readable.
+const MIN_COL_WIDTH = 272
 const DEFAULT_COL_WIDTH = 270
 
 // Classic board statuses used when a project has no custom workflow statuses.
@@ -411,10 +413,13 @@ export function BoardPage() {
   // workflow statuses (Backlog excluded, mirroring the historical STATUS_COLUMNS
   // default). Falls back to STATUS_COLUMNS when the project has no custom
   // statuses, keeping existing boards unchanged.
+  // JL-492: terminal statuses (Done, then Cancelled) go last, whatever their
+  // stored position — see orderStatusesForBoard. A SAVED column layout is the
+  // admin's explicit choice and is left exactly as configured.
   const defaultColumnStatuses = useMemo(() => {
     const names = projectStatuses.filter((status) => status !== 'Backlog')
-    return names.length > 0 ? names : STATUS_COLUMNS
-  }, [projectStatuses])
+    return orderStatusesForBoard(names.length > 0 ? names : STATUS_COLUMNS, statusCategories)
+  }, [projectStatuses, statusCategories])
 
   // JL-308: the columns actually rendered on the board. When no column config
   // is saved, fall back to the historical default: one column per non-backlog

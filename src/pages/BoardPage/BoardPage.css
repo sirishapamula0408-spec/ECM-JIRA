@@ -108,7 +108,12 @@
 .kanban-col {
   position: relative;
   flex: 1 1 0;
-  min-width: 150px;
+  /* JL-492: 272px (Atlassian's board column), not 150px. At 150px an
+     eight-status board squeezed to ~125px columns at 1440px: titles wrapped
+     mid-word over 5-7 lines, status lozenges clipped to "T…", and the last
+     column fell off the edge. Columns still grow to fill a short board; past
+     the minimum, .kanban-grid scrolls sideways instead of crushing them. */
+  min-width: 272px;
   max-width: 340px;
   box-sizing: border-box;
 }
