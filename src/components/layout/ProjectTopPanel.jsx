@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { Link, NavLink, useLocation, matchPath } from 'react-router-dom'
+import { Link, useLocation, matchPath } from 'react-router-dom'
 import { fetchProjectById } from '../../api/projectApi'
 import { useSprints } from '../../context/SprintContext'
 import { IssueContext } from '../../context/IssueContext'
@@ -24,6 +24,9 @@ const HIDDEN_ROUTES = [
   '/report-builder',
   '/teams',
   '/users',
+  // JL-491: the workflow editor is workspace-wide (it edits any project's
+  // lifecycle), so a project tab strip there only offered unrelated links.
+  '/workflow-editor',
 ]
 
 // JL-192: hidden on exactly these paths, but NOT on their sub-paths. The
@@ -118,6 +121,10 @@ export function ProjectTopPanel({ hasProjects }) {
   const items = [
     { id: 'summary', label: 'Summary', path: tabProjectId ? `/projects/${tabProjectId}` : '/dashboard', icon: 'summary' },
     { id: 'backlog', label: 'Backlog', path: `${prefix}/backlog`, icon: 'backlog' },
+    // JL-491: the board had no tab, so the only way onto it was the sidebar.
+    // Jira's order: Summary, Backlog, Board. `${prefix}/board` is also the
+    // unscoped /board, which JL-405 keeps showing this strip.
+    { id: 'board', label: 'Board', path: `${prefix}/board`, icon: 'board' },
     // JL-460: only when a sprint is actually started. Sprints are started from
     // the Backlog, so hiding this costs no route to creating one.
     ...(hasActiveSprint
@@ -182,16 +189,24 @@ export function ProjectTopPanel({ hasProjects }) {
 
       {/* Navigation tabs */}
       <nav className="backlog-top-panel app-project-top-panel" aria-label="Project Views">
-        {items.map((item) => (
-          <NavLink
-            key={item.id}
-            className={() => `backlog-top-item${isPathActive(item.path, item.id) ? ' active' : ''}`}
-            to={item.path}
-          >
-            <span className="backlog-top-icon" aria-hidden="true"><TopNavIcon name={item.icon} /></span>
-            {item.label}
-          </NavLink>
-        ))}
+        {items.map((item) => {
+          // JL-491: a plain Link with aria-current from isPathActive — the
+          // same rule that draws the underline. NavLink decided aria-current
+          // by prefix match, so Summary (/projects/6) also claimed to be the
+          // current page on /projects/6/board.
+          const active = isPathActive(item.path, item.id)
+          return (
+            <Link
+              key={item.id}
+              className={`backlog-top-item${active ? ' active' : ''}`}
+              to={item.path}
+              aria-current={active ? 'page' : undefined}
+            >
+              <span className="backlog-top-icon" aria-hidden="true"><TopNavIcon name={item.icon} /></span>
+              {item.label}
+            </Link>
+          )
+        })}
       </nav>
     </div>
   )
