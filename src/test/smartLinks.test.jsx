@@ -92,24 +92,25 @@ describe('extractIssueKeys', () => {
 })
 
 describe('SmartText', () => {
-  it('renders an issue key as a link with the key fallback href', () => {
+  it('renders an issue key as a link to the canonical /browse/KEY (JL-495)', () => {
     render(
       <MemoryRouter>
         <SmartText text="see JL-42 please" />
       </MemoryRouter>,
     )
     const link = screen.getByRole('link', { name: 'JL-42' })
-    expect(link).toHaveAttribute('href', '/issues/JL-42')
+    expect(link).toHaveAttribute('href', '/browse/JL-42')
   })
 
-  it('resolves a key to the numeric issue id when issues are provided', () => {
+  it('links by key even when the issue is known, and titles the link with its summary', () => {
     render(
       <MemoryRouter>
-        <SmartText text="blocked by JL-42" issues={[{ id: 7, key: 'JL-42' }]} />
+        <SmartText text="blocked by JL-42" issues={[{ id: 7, key: 'JL-42', title: 'Fix login' }]} />
       </MemoryRouter>,
     )
     const link = screen.getByRole('link', { name: 'JL-42' })
-    expect(link).toHaveAttribute('href', '/issues/7')
+    expect(link).toHaveAttribute('href', '/browse/JL-42')
+    expect(link).toHaveAttribute('title', 'JL-42: Fix login')
   })
 
   it('renders plain text without any link when there is no key', () => {

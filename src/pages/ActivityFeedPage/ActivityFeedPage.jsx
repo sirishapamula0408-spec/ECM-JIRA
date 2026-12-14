@@ -8,17 +8,25 @@ import { fetchActivity } from '../../api/dashboardApi'
 import { fetchProjects } from '../../api/projectApi'
 import { fetchMembers } from '../../api/memberApi'
 import { EmptyState } from '../../components/common/EmptyState'
+import { SmartText } from '../../components/common/SmartText'
 import { RelativeTime } from '../../components/common/RelativeTime'
 import { avatarStyle } from '../../utils/avatarColour'
 import './ActivityFeedPage.css'
 import { usePageTitle } from '../../hooks/usePageTitle'
 
+// JL-495: event kinds, classified on the server from each row's action text
+// (server/services/activityKind.js). The old options filtered on the raw
+// activity_type column, which no issue writer sets: Issues, Comments and
+// Sprints matched nothing, and General matched every issue event.
 const ACTIVITY_TYPES = [
   { value: '', label: 'All types' },
-  { value: 'issue', label: 'Issues' },
-  { value: 'comment', label: 'Comments' },
-  { value: 'sprint', label: 'Sprints' },
-  { value: 'general', label: 'General' },
+  { value: 'created', label: 'Created' },
+  { value: 'transitioned', label: 'Transitioned' },
+  { value: 'commented', label: 'Commented' },
+  { value: 'assigned', label: 'Assigned' },
+  { value: 'attached', label: 'Attached' },
+  { value: 'member', label: 'Member changes' },
+  { value: 'updated', label: 'Other updates' },
 ]
 
 export function ActivityFeedPage() {
@@ -178,11 +186,13 @@ export function ActivityFeedPage() {
                         <strong>{a.actor}</strong>
                       </div>
                     </TableCell>
-                    <TableCell>{a.action}</TableCell>
+                    {/* JL-495: issue keys in the text link to /browse/KEY. */}
+                    <TableCell><SmartText text={a.action} /></TableCell>
                     <TableCell>
-                      {a.activity_type && a.activity_type !== 'general' && (
-                        <Chip size="small" label={a.activity_type} />
-                      )}
+                      {/* JL-495: every row has a kind. This used to show the raw
+                          activity_type and hide 'general', which is what every
+                          issue event is stored as, so the column was blank. */}
+                      <Chip size="small" label={a.kindLabel || 'Updated'} />
                     </TableCell>
                     <TableCell>
                       <RelativeTime

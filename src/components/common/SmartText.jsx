@@ -1,15 +1,17 @@
 import { Link } from 'react-router-dom'
 import { tokenizeIssueKeys } from '../../utils/smartLinks'
+import { issueHref } from '../../utils/issueRef'
 import './SmartText.css'
 
 /**
  * Render free text with JIRA-style issue keys (e.g. "JL-42") auto-linkified
  * to the issue-detail route (JL-138).
  *
- * The app routes issue detail at `/issues/:issueId` keyed by the numeric DB id,
- * while issue keys carry a per-project sequence number. To bridge the two, pass
- * the known `issues` list (`[{ id, key }]`); a key that resolves to a known
- * issue links to `/issues/<id>`, otherwise it falls back to `/issues/<KEY>`.
+ * JL-495: links go through issueHref(), so a key links to the canonical
+ * /browse/KEY (JL-148). They used to go to /issues/<id> when the key was in the
+ * `issues` list and /issues/<KEY> otherwise: two URL shapes for one issue,
+ * and the one exception to JL-148's "every issue link goes through issueHref".
+ * The `issues` list (`[{ id, key, title }]`) now only supplies the tooltip.
  *
  * Non-key text renders verbatim, unless a `renderText` render-prop is supplied
  * (used to compose with @mention rendering — see IssueDetailPage comments).
@@ -35,9 +37,9 @@ export function SmartText({ text, issues, renderText }) {
       {segments.map((seg, i) => {
         if (seg.type === 'issueKey') {
           const match = byKey.get(seg.key)
-          const target = match ? match.id : seg.key
+          const title = match?.title ? `${seg.key}: ${match.title}` : seg.key
           return (
-            <Link key={i} to={`/issues/${target}`} className="smart-issue-link" title={seg.key}>
+            <Link key={i} to={issueHref({ key: seg.key })} className="smart-issue-link" title={title}>
               {seg.key}
             </Link>
           )

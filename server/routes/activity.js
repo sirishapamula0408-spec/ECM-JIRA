@@ -3,6 +3,7 @@ import { all, get } from '../db.js'
 import { asyncHandler } from '../middleware/errorHandler.js'
 import { buildActivityScope } from '../services/activityScope.js'
 import { loadTeamActorIdentifiers, TEAM_FEED_MAX } from '../services/teamActivity.js'
+import { activityKindClause, classifyActivity } from '../services/activityKind.js'
 
 const router = Router()
 
@@ -55,7 +56,14 @@ router.get('/', asyncHandler(async (req, res) => {
     conditions.push('id < ?')
     params.push(cursor)
   }
-  if (activityType) {
+  // JL-495: ?type= is an event kind (created, transitioned, commented…), see
+  // services/activityKind.js. Any other value keeps its old meaning, a raw
+  // activity_type match, so an existing API caller is not broken.
+  const kindClause = activityType ? activityKindClause(activityType) : null
+  if (kindClause) {
+    conditions.push(kindClause.sql)
+    params.push(...kindClause.params)
+  } else if (activityType) {
     conditions.push('activity_type = ?')
     params.push(activityType)
   }
@@ -97,7 +105,11 @@ router.get('/', asyncHandler(async (req, res) => {
 
   const rows = await all(sql, params)
   const hasMore = rows.length > limit
-  const activities = hasMore ? rows.slice(0, limit) : rows
+  // JL-495: each row says what kind of event it is, for the Type column.
+  const activities = (hasMore ? rows.slice(0, limit) : rows).map((row) => {
+    const { kind, label } = classifyActivity(row.action, row.activity_type)
+    return { ...row, kind, kindLabel: label }
+  })
   const nextCursor = activities.length > 0 ? activities[activities.length - 1].id : null
 
   // Total count for pagination info
@@ -105,7 +117,8 @@ router.get('/', asyncHandler(async (req, res) => {
   // would otherwise disclose the size of every other tenant's activity log.
   const countConditions = [scope.clause]
   const countParams = [...scope.params]
-  if (activityType) { countConditions.push('activity_type = ?'); countParams.push(activityType) }
+  if (kindClause) { countConditions.push(kindClause.sql); countParams.push(...kindClause.params) }
+  else if (activityType) { countConditions.push('activity_type = ?'); countParams.push(activityType) }
   if (projectId) { countConditions.push('project_id = ?'); countParams.push(projectId) }
   if (actor) { countConditions.push('actor = ?'); countParams.push(actor) }
   if (teamActors) {

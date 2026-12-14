@@ -76,6 +76,19 @@ export const fetchControlChart = (projectId, window) => {
 
 export const fetchRoadmap = () => api('/api/roadmap')
 export const fetchWorkflows = () => api('/api/workflows')
+/**
+ * JL-495: the rows of a GET /api/activity response.
+ *
+ * The endpoint has returned { activities, total, … } since JL-44's pagination,
+ * but the app shell and the dashboard's Activity Stream both kept checking
+ * Array.isArray(response), which is never true, so the gadget always fell back
+ * to an empty list and said "No activity yet". Accepts either shape.
+ */
+export function activityRowsOf(response) {
+  if (Array.isArray(response)) return response
+  return Array.isArray(response?.activities) ? response.activities : []
+}
+
 export const fetchActivity = (params = {}) => {
   const query = new URLSearchParams()
   if (params.type) query.set('type', params.type)

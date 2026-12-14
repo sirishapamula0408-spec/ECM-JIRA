@@ -237,6 +237,9 @@ export function DashboardPage() {
     const props = { issues: filteredIssues, config: gadget.config }
     if (gadget.type === 'activityStream') {
       props.activity = filteredActivity
+      // JL-495: the gadget fetches its own feed in the dashboard's scope.
+      props.projectId = filters.project === 'All' ? null : filters.project
+      props.actor = filters.assignee === 'All' ? null : filters.assignee
     }
     // JL-336: the pie/donut legends link into the issue list, so they need the
     // dashboard's project scope. 'All' means "no single project" — the legend

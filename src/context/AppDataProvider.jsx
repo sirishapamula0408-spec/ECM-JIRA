@@ -7,6 +7,7 @@
 
 import { useCallback, useState } from 'react'
 import { AppDataContext } from './AppDataContext'
+import { activityRowsOf } from '../api/dashboardApi'
 
 export function AppDataProvider({ children }) {
   const [dashboard, setDashboard] = useState(null)
@@ -18,7 +19,8 @@ export function AppDataProvider({ children }) {
   const loadAppData = useCallback((data) => {
     setDashboard(data.dashboard)
     setRoadmap(data.roadmap)
-    setActivity(data.activity)
+    // JL-495: the endpoint returns { activities, … }, not an array.
+    setActivity(activityRowsOf(data.activity))
   }, [])
 
   const setAppLoading = useCallback((value) => setLoading(value), [])

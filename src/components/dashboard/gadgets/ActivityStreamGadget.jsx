@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { ActivityItem } from '../../activity/ActivityItem'
 import { EmptyState } from '../../common/EmptyState'
-import { fetchActivity } from '../../../api/dashboardApi'
+import { activityRowsOf, fetchActivity } from '../../../api/dashboardApi'
 
 /*
  * JL-472: the empty state is the shared <EmptyState> (JL-244), not a local
@@ -19,33 +19,38 @@ const EMPTY_ICON = (
   </svg>
 )
 
-export function ActivityStreamGadget({ activity: initialActivity, config }) {
-  const [items, setItems] = useState(initialActivity || [])
-  const intervalRef = useRef(null)
-  const refreshInterval = config.refreshInterval || 30000
+/** How many events the gadget shows. */
+export const ACTIVITY_STREAM_LIMIT = 20
 
-  // JL-407: `items` can't be plain derived state — the poller below replaces it
-  // — but a fresh `initialActivity` prop must still win. That reset is now done
-  // during render (React's "adjusting state when a prop changes" pattern) rather
-  // than in an effect. React restarts the render immediately instead of
-  // committing, so the list never paints one frame of the previous prop's items,
-  // and the state update is skipped entirely when the prop is unchanged.
-  const [lastProp, setLastProp] = useState(initialActivity)
-  if (initialActivity !== lastProp) {
-    setLastProp(initialActivity)
-    setItems(initialActivity || [])
-  }
+/*
+ * JL-495 — the gadget fetches its own, scoped feed.
+ *
+ * It used to show the app-wide `activity` loaded once at sign-in and refresh
+ * with fetchActivity(); both checked Array.isArray() on a response that is an
+ * object ({ activities, … }), so the list was always empty and the gadget said
+ * "No activity yet" on a workspace full of issues. It also ignored the
+ * dashboard's Project filter. It now asks the server for the newest
+ * ACTIVITY_STREAM_LIMIT events in the dashboard's scope (projectId, and the
+ * Assignee filter as the actor), on mount, when the scope changes, and every
+ * refreshInterval. `activity` from the page is only the first paint.
+ */
+export function ActivityStreamGadget({ activity: initialActivity, config, projectId = null, actor = null }) {
+  const [items, setItems] = useState(() => activityRowsOf(initialActivity))
+  const refreshInterval = config?.refreshInterval || 30000
+  const intervalRef = useRef(null)
 
   useEffect(() => {
-    intervalRef.current = setInterval(async () => {
+    let cancelled = false
+    const load = async () => {
       try {
-        const data = await fetchActivity()
-        if (Array.isArray(data)) setItems(data)
-      } catch { /* ignore refresh errors */ }
-    }, refreshInterval)
-
-    return () => clearInterval(intervalRef.current)
-  }, [refreshInterval])
+        const data = await fetchActivity({ projectId: projectId || undefined, actor: actor || undefined, limit: ACTIVITY_STREAM_LIMIT })
+        if (!cancelled) setItems(activityRowsOf(data))
+      } catch { /* keep what is shown; the next refresh retries */ }
+    }
+    load()
+    intervalRef.current = setInterval(load, refreshInterval)
+    return () => { cancelled = true; clearInterval(intervalRef.current) }
+  }, [projectId, actor, refreshInterval])
 
   if (items.length === 0) {
     return (
@@ -60,7 +65,7 @@ export function ActivityStreamGadget({ activity: initialActivity, config }) {
   return (
     <div className="activity-stream-gadget">
       <ul className="activity-list">
-        {items.slice(0, 20).map((item) => (
+        {items.slice(0, ACTIVITY_STREAM_LIMIT).map((item) => (
           <ActivityItem key={item.id} item={item} />
         ))}
       </ul>

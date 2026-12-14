@@ -108,11 +108,11 @@ describe('ActivityFeedPage pagination (JL-380)', () => {
       expect(fetchActivity).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 25 }))
     })
 
-    await selectMuiOption(/^Type/, 'Comments')
+    await selectMuiOption(/^Type/, 'Commented')
 
     await waitFor(() => {
       expect(fetchActivity).toHaveBeenLastCalledWith(
-        expect.objectContaining({ type: 'comment', offset: 0 }),
+        expect.objectContaining({ type: 'commented', offset: 0 }),
       )
     })
   })
@@ -150,7 +150,7 @@ describe('ActivityFeedPage pagination (JL-380)', () => {
 
   it('renders timestamps through the shared RelativeTime component', async () => {
     const { container } = renderPage()
-    await waitFor(() => expect(screen.getByText('updated IT-1')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('link', { name: 'IT-1' })).toBeInTheDocument())
 
     const times = container.querySelectorAll('time')
     expect(times.length).toBeGreaterThan(0)

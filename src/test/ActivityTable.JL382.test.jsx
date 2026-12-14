@@ -30,14 +30,18 @@ const ACTIVITIES = [
     id: 1,
     actor: 'Ada Lovelace',
     action: 'created IT-1',
-    activity_type: 'issue',
+    activity_type: 'general',
+    kind: 'created',
+    kindLabel: 'Created',
     created_at: new Date(Date.now() - 60_000).toISOString(),
   },
   {
     id: 2,
     actor: 'Grace Hopper',
     action: 'commented on IT-2',
-    activity_type: 'comment',
+    activity_type: 'general',
+    kind: 'commented',
+    kindLabel: 'Commented',
     created_at: new Date(Date.now() - 120_000).toISOString(),
   },
   {
@@ -45,6 +49,8 @@ const ACTIVITIES = [
     actor: 'Alan Turing',
     action: 'logged in',
     activity_type: 'general',
+    kind: 'updated',
+    kindLabel: 'Updated',
     created_at: new Date(Date.now() - 180_000).toISOString(),
   },
 ]
@@ -96,21 +102,24 @@ describe('ActivityFeedPage table (JL-382)', () => {
     expect(within(rows[0]).getByText('AD')).toBeInTheDocument()
   })
 
-  it('shows the Type chip for typed activities and omits it for "general"', async () => {
+  // JL-495: every row shows its event kind. This used to show the raw
+  // activity_type and hide 'general' — which is what every issue event is
+  // stored as — so in real data the column was blank on every row.
+  it('shows a Type chip on every row, from the server-classified kind', async () => {
     await renderWithActivities()
     const rows = bodyRows()
+    const typeCell = (i) => within(rows[i]).getAllByRole('cell')[2]
 
-    const issueTypeCell = within(rows[0]).getAllByRole('cell')[2]
-    expect(issueTypeCell).toHaveTextContent('issue')
-    expect(issueTypeCell.querySelector('.MuiChip-root')).not.toBeNull()
+    expect(typeCell(0)).toHaveTextContent('Created')
+    expect(typeCell(1)).toHaveTextContent('Commented')
+    expect(typeCell(2)).toHaveTextContent('Updated')
+    rows.forEach((_, i) => expect(typeCell(i).querySelector('.MuiChip-root')).not.toBeNull())
+  })
 
-    const commentTypeCell = within(rows[1]).getAllByRole('cell')[2]
-    expect(commentTypeCell).toHaveTextContent('comment')
-
-    // 'general' is the catch-all bucket — no chip, and the cell stays empty.
-    const generalTypeCell = within(rows[2]).getAllByRole('cell')[2]
-    expect(generalTypeCell.querySelector('.MuiChip-root')).toBeNull()
-    expect(generalTypeCell).toHaveTextContent('')
+  it('links issue keys in the action text to /browse/KEY', async () => {
+    await renderWithActivities()
+    expect(screen.getByRole('link', { name: 'IT-1' })).toHaveAttribute('href', '/browse/IT-1')
+    expect(screen.getByRole('link', { name: 'IT-2' })).toHaveAttribute('href', '/browse/IT-2')
   })
 
   it('renders each row timestamp through the shared RelativeTime component', async () => {

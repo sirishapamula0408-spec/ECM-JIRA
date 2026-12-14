@@ -52,10 +52,10 @@ describe('ActivityFeedPage filters (JL-379)', () => {
     await waitFor(() => expect(fetchActivity).toHaveBeenCalled())
     fetchActivity.mockClear()
 
-    await selectMuiOption(/^Type/, 'Issues')
+    await selectMuiOption(/^Type/, 'Created')
 
     await waitFor(() =>
-      expect(fetchActivity).toHaveBeenCalledWith(expect.objectContaining({ type: 'issue' })),
+      expect(fetchActivity).toHaveBeenCalledWith(expect.objectContaining({ type: 'created' })),
     )
   })
 
@@ -75,10 +75,10 @@ describe('ActivityFeedPage filters (JL-379)', () => {
     renderWithRouter(<ActivityFeedPage />)
     await waitFor(() => expect(fetchActivity).toHaveBeenCalled())
 
-    await selectMuiOption(/^Type/, 'Issues')
+    await selectMuiOption(/^Type/, 'Created')
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-08-01' } })
     await waitFor(() =>
-      expect(fetchActivity).toHaveBeenCalledWith(expect.objectContaining({ type: 'issue', dateFrom: '2026-08-01' })),
+      expect(fetchActivity).toHaveBeenCalledWith(expect.objectContaining({ type: 'created', dateFrom: '2026-08-01' })),
     )
 
     fetchActivity.mockClear()

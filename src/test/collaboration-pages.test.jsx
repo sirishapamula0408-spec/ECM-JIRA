@@ -114,7 +114,8 @@ describe('ActivityFeedPage', () => {
     renderWithRouter(<ActivityFeedPage />)
     await waitFor(() => {
       expect(screen.getByText('John')).toBeInTheDocument()
-      expect(screen.getByText('created IT-1')).toBeInTheDocument()
+      // JL-495: the key is a link, so the action renders as text + <a>.
+      expect(screen.getByRole('link', { name: 'IT-1' })).toHaveAttribute('href', '/browse/IT-1')
     })
   })
 })

@@ -133,12 +133,12 @@ describe('JL-148 every issue link goes through issueHref', () => {
    *      /browse mid-ticket; every site that had spelled the prefix out had to
    *      be swept again. issueHref() states it once so that cannot recur.
    *
-   * Three call sites legitimately have an id and no key beside it. Each is
+   * Two call sites legitimately have an id and no key beside it (SmartText was
+   * a third until JL-495 routed it through issueHref). Each is
    * listed deliberately: a new one appearing is a regression, not an oversight.
    */
   const ALLOWED = [
     'n.issue_id',   // a notification row carries no key
-    'target',       // SmartText has already resolved a route segment
     'issueId',      // the detail page's own param, already a ref
   ]
 
