@@ -429,8 +429,11 @@ body.col-resizing * {
   flex-wrap: wrap;
 }
 
+/* JL-493: 44px, not 36px. The trailing column also holds each row's "…"
+   actions button (28px); with the shared 10px cell padding that needed 48px,
+   so the button was clipped to a row of dots against the table edge. */
 .jira-list-table .col-plus {
-  width: 36px;
+  width: 44px;
   text-align: center;
   font-size: var(--font-size-xxl);
   color: var(--list-subtle);
@@ -788,8 +791,35 @@ body.col-resizing * {
    Styling deliberately mirrors .jira-list-col-menu-* rather than introducing
    a second popover look — same surface, border, radius and shadow. */
 .jira-list-row-actions-cell {
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
+  /* JL-493: 8px padding leaves exactly the trigger's 28px inside 44px, and
+     overflow stays visible so the open menu is not cut off by the cell. */
+  padding: 0 8px;
+  overflow: visible;
+}
+
+/* JL-493: the actions column stays pinned to the right edge when the table
+   scrolls sideways (a wide column set, or a narrow window), so row actions
+   are never scrolled out of reach. Sticky cells need an opaque background;
+   it follows the row's hover and selected states. */
+.jira-list-table .col-plus,
+.jira-list-row-actions-cell {
+  position: sticky;
+  right: 0;
+}
+
+/* Body cells only: the header cell keeps the header's own background. */
+.jira-list-row-actions-cell {
+  background: var(--list-surface);
+}
+
+.jira-list-table tbody tr:hover .jira-list-row-actions-cell {
+  background: var(--list-row-hover);
+}
+
+.jira-list-table tbody tr.row-selected .jira-list-row-actions-cell {
+  background: #ebf2ff;
 }
 
 .jira-list-row-menu-wrap {

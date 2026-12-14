@@ -8,7 +8,9 @@ const DEFAULT_LAYOUT = {
     { id: 'g1', type: 'donut', title: 'Status Overview', size: 'small', config: { groupBy: 'status', showLabels: true, showLegend: true }, order: 0 },
     { id: 'g2', type: 'bar', title: 'Priority Breakdown', size: 'small', config: { groupBy: 'priority', orientation: 'horizontal', stacked: false, showLabels: true }, order: 1 },
     { id: 'g3', type: 'activityStream', title: 'Activity Stream', size: 'small', config: { refreshInterval: 30000 }, order: 2 },
-    { id: 'g4', type: 'filterResults', title: 'Filter Results', size: 'large', config: { pageSize: 10 }, order: 3 },
+    // JL-493: full width — at 2 of 3 columns the six-column table was squeezed
+    // into ~710px with an empty column beside it.
+    { id: 'g4', type: 'filterResults', title: 'Filter Results', size: 'full', config: { pageSize: 10 }, order: 3 },
   ],
 }
 

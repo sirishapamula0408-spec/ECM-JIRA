@@ -29,6 +29,8 @@ const GADGET_TYPES = [
     title: 'Filter Results',
     description: 'Sortable, paginated issue table showing key, summary, assignee, and more.',
     preview: 'table',
+    // JL-493: a six-column table needs the whole row.
+    defaultSize: 'full',
     defaultConfig: { pageSize: 10 },
   },
   {
@@ -110,7 +112,7 @@ export function AddGadgetModal({ onAdd, onClose }) {
   const { dialogRef, handleDialogKeyDown } = useModalDialog(onClose)
 
   const handleAdd = (gadgetType) => {
-    onAdd(gadgetType.type, gadgetType.title, 'small', gadgetType.defaultConfig)
+    onAdd(gadgetType.type, gadgetType.title, gadgetType.defaultSize || 'small', gadgetType.defaultConfig)
     onClose()
   }
 

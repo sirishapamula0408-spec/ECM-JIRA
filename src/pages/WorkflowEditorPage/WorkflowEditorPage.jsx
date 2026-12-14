@@ -1241,7 +1241,7 @@ export function WorkflowEditorPage() {
                           className="wfe-trans-select-btn"
                           onClick={() => selectTransition(t.id)}
                         >
-                          {t.fromStatus} → {t.toStatus}
+                          <span>{t.fromStatus}</span> → <span>{t.toStatus}</span>
                         </button>
                       </li>
                     ))}
@@ -1747,45 +1747,47 @@ function WorkflowRulesPanel({ isAdmin, projectId, statuses, transitions, loading
       ) : transitions.length === 0 ? (
         <p className="muted">No transition rules yet — all status changes are currently allowed. Add a transition to start restricting.</p>
       ) : (
-        <table className="wfe-rules-table" style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 16 }}>
-          <thead>
-            <tr style={{ textAlign: 'left' }}>
-              <th style={{ padding: 6 }}>From</th>
-              <th style={{ padding: 6 }}>To</th>
-              <th style={{ padding: 6 }}>Validators</th>
-              <th style={{ padding: 6 }}>Post-functions</th>
-              {isAdmin && <th style={{ padding: 6 }}></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {transitions.map((t) => (
-              <tr key={t.id} style={{ borderTop: '1px solid #eee' }}>
-                <td style={{ padding: 6 }}>{t.fromStatus}</td>
-                <td style={{ padding: 6 }}>{t.toStatus}</td>
-                <td style={{ padding: 6 }}>
+        // JL-493: one card per rule, not a five-column table. The inspector is
+        // ~340px wide; the table squeezed From/To onto two lines each and
+        // clipped the Edit/Remove buttons to "E…". A card stacks the same
+        // fields, so nothing has to share a row with the actions.
+        <ul className="wfe-rule-list" aria-label="Transition rules">
+          {transitions.map((t) => (
+            <li key={t.id} className="wfe-rule-card">
+              <div className="wfe-rule-head">
+                <span className="wfe-rule-path">
+                  {t.fromStatus} → {t.toStatus}
+                </span>
+                {isAdmin && (
+                  <span className="wfe-rule-actions">
+                    <button type="button" className="btn btn-ghost" onClick={() => startEdit(t)}
+                      aria-label={`Edit transition ${t.fromStatus} to ${t.toStatus}`}>Edit</button>
+                    <button type="button" className="btn btn-ghost" onClick={() => handleDelete(t.id)}
+                      aria-label={`Remove transition ${t.fromStatus} to ${t.toStatus}`}>Remove</button>
+                  </span>
+                )}
+              </div>
+              <dl className="wfe-rule-meta">
+                <dt>Validators</dt>
+                <dd>
                   {(t.validators || []).map((v, i) => (
                     <span key={i} className="chip">required: {v.field}</span>
                   ))}
                   {(!t.validators || t.validators.length === 0) && <span className="muted">—</span>}
-                </td>
-                <td style={{ padding: 6 }}>
+                </dd>
+                <dt>Post-functions</dt>
+                <dd>
                   {(t.postFunctions || []).map((f, i) => (
                     <span key={i} className="chip">
                       {f.type === 'set_field' ? `set ${f.field}=${f.value}` : `comment: ${f.text}`}
                     </span>
                   ))}
                   {(!t.postFunctions || t.postFunctions.length === 0) && <span className="muted">—</span>}
-                </td>
-                {isAdmin && (
-                  <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
-                    <button type="button" className="btn btn-ghost" onClick={() => startEdit(t)}>Edit</button>
-                    <button type="button" className="btn btn-ghost" onClick={() => handleDelete(t.id)}>Remove</button>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
       )}
 
       {isAdmin && projectId && (

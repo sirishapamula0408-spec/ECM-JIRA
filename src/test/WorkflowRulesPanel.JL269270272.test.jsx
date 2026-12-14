@@ -58,8 +58,8 @@ describe('JL-269 — permission gating', () => {
   it('admin sees Add transition form and Edit/Remove actions', async () => {
     render(<WorkflowEditorPage />)
     // wait for the rule row to load
-    expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Edit transition/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Remove transition/ })).toBeInTheDocument()
     expect(screen.getByText('Add transition', { selector: 'strong' })).toBeInTheDocument()
     // toolbar admin controls present
     expect(screen.getByRole('button', { name: /Add status/ })).toBeInTheDocument()
@@ -71,8 +71,8 @@ describe('JL-269 — permission gating', () => {
     // rule data still visible (read-only)
     expect(await screen.findByText('To Do')).toBeInTheDocument()
     expect(screen.getByText('Workspace Admins can configure transition rules.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Edit transition/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Remove transition/ })).not.toBeInTheDocument()
     expect(screen.queryByText('Add transition')).not.toBeInTheDocument()
     // toolbar Add status hidden too
     expect(screen.queryByRole('button', { name: /Add status/ })).not.toBeInTheDocument()
@@ -82,7 +82,7 @@ describe('JL-269 — permission gating', () => {
 describe('JL-270 — edit UI', () => {
   it('Edit prefills the controls and Save calls updateWorkflowTransition (PATCH)', async () => {
     render(<WorkflowEditorPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit transition/ }))
 
     // switches into edit mode with From/To shown read-only
     expect(screen.getByText('Edit transition')).toBeInTheDocument()

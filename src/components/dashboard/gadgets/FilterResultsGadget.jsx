@@ -38,15 +38,19 @@ import { issueHref } from '../../../utils/issueRef'
  * dropped (see OPTIONAL_COLUMN_KEYS) and the remaining four are re-proportioned
  * to fill the table, instead of side-scrolling the whole card on a phone.
  */
+// JL-493: Status 13% -> 16% and Created 12% -> 15%, taken from Summary (which
+// ellipsises) and Key/Assignee. At the old shares a 2-col gadget gave Status
+// ~90px, so 'IN PROGRESS' clipped to 'IN PR…', and Created wrapped its date
+// onto two lines.
 const COLUMNS = [
-  { key: 'key', label: 'Key', width: '12%', narrowWidth: '18%', get: (i) => i.key || '' },
+  { key: 'key', label: 'Key', width: '11%', narrowWidth: '18%', get: (i) => i.key || '' },
   // The API calls it `title`; the filter model and older fixtures call it
   // `summary`. Read both — see the note above.
-  { key: 'summary', label: 'Summary', width: '34%', narrowWidth: '52%', get: (i) => i.summary ?? i.title ?? '' },
-  { key: 'assignee', label: 'Assignee', width: '17%', get: (i) => i.assignee || '' },
+  { key: 'summary', label: 'Summary', width: '30%', narrowWidth: '52%', get: (i) => i.summary ?? i.title ?? '' },
+  { key: 'assignee', label: 'Assignee', width: '16%', get: (i) => i.assignee || '' },
   { key: 'priority', label: 'Priority', width: '12%', narrowWidth: '14%', get: (i) => i.priority || '' },
-  { key: 'status', label: 'Status', width: '13%', narrowWidth: '16%', get: (i) => i.status || '' },
-  { key: 'createdAt', label: 'Created', width: '12%', get: (i) => i.createdAt || '' },
+  { key: 'status', label: 'Status', width: '16%', narrowWidth: '16%', get: (i) => i.status || '' },
+  { key: 'createdAt', label: 'Created', width: '15%', get: (i) => i.createdAt || '' },
 ]
 
 const COLUMN_BY_KEY = Object.fromEntries(COLUMNS.map((c) => [c.key, c]))
@@ -204,7 +208,8 @@ function Cell({ column, issue }) {
     }
 
     case 'assignee':
-      return <td>{issue.assignee || '—'}</td>
+      // JL-493: an email-shaped assignee ran into the Priority column.
+      return <td className="filter-results-clip" title={issue.assignee || undefined}>{issue.assignee || '—'}</td>
 
     case 'priority':
       /*

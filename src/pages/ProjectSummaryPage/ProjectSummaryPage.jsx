@@ -335,7 +335,7 @@ export function ProjectSummaryPage() {
                     <span className="ps-assignee-avatar" style={avatarStyle(name)}>
                       {name.charAt(0).toUpperCase()}
                     </span>
-                    <span className="ps-assignee-name">{name}</span>
+                    <span className="ps-assignee-name" title={name}>{name}</span>
                     <span className="ps-assignee-count">{count} issue{count !== 1 ? 's' : ''}</span>
                   </div>
                 ))}

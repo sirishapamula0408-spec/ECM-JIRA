@@ -100,7 +100,7 @@
 /* ── Stats row ── */
 .ps-stats-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -182,7 +182,11 @@
 /* ── Grid layout ── */
 .ps-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  /* JL-493: minmax(0, …) — a bare fr track has an automatic minimum of its
+     content's min-content width, so one long unbreakable string in a card
+     (an email-shaped assignee name) widened its column and clipped the
+     other one instead of letting the text ellipsise. */
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 24px;
 }
@@ -225,7 +229,7 @@
 
 .ps-bar-row {
   display: grid;
-  grid-template-columns: 90px 1fr 32px;
+  grid-template-columns: 90px minmax(0, 1fr) 32px;
   gap: 8px;
   align-items: center;
 }
@@ -395,7 +399,11 @@
   white-space: nowrap;
 }
 
+/* JL-493: the count never yields width — the NAME ellipsises instead. It was
+   the count that shrank, clipping to "5 is…" beside a long name. */
 .ps-assignee-count {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--jira-text-muted);
   font-weight: var(--font-weight-medium);
 }
@@ -439,11 +447,11 @@
 /* ── Responsive ── */
 @media (max-width: 1160px) {
   .ps-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ps-stats-row {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -453,7 +461,7 @@
   }
 
   .ps-stats-row {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -473,11 +481,11 @@
   }
 
   .ps-stats-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ps-bar-row {
-    grid-template-columns: 70px 1fr 28px;
+    grid-template-columns: 70px minmax(0, 1fr) 28px;
   }
 }
 

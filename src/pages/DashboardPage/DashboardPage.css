@@ -511,6 +511,16 @@
 .filter-results-table td {
   text-align: left;
   vertical-align: middle;
+  /* JL-493: one line per row. Dates wrapped ("Sep 25, / 2026") and lozenges
+     broke inside a 90px cell; a cell now clips its overflow instead of
+     painting it into the next column. */
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* JL-493: free-text cells ellipsise; the full value is in the title. */
+.filter-results-clip {
+  text-overflow: ellipsis;
 }
 
 .filter-results-table th {
