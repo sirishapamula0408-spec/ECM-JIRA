@@ -12,6 +12,12 @@
      to a transparent value (JL-298). */
   --jira-menu-bg: #ffffff;
   --jira-menu-hover: #f4f5f7;
+  /* JL-490: hand-rolled form controls (shared.css input/select/textarea).
+     Their own names so dark mode can flip them without flipping --jira-surface,
+     which JL-392 keeps light. Overridden in theme.css. */
+  --jira-control-bg: var(--jira-surface);
+  --jira-control-text: var(--jira-text);
+  --jira-control-border: var(--jira-border);
   --jira-border: #dfe1e6;
   --jira-border-subtle: #ebecf0;
   --jira-border-strong: #c1c7d0;

@@ -50,6 +50,12 @@
   --jira-dark-text-muted: #9fadbc;
   --jira-dark-blue: #4c9aff;
 
+  /* JL-490: hand-rolled form controls. #454f59 is the control border JL-486
+     already gave the Backlog search; text is 11.5:1 on the field. */
+  --jira-control-bg: var(--jira-dark-surface);
+  --jira-control-text: var(--jira-dark-text);
+  --jira-control-border: #454f59;
+
   --surface: var(--jira-dark-surface);
   --surface-sunken: var(--jira-dark-surface-sunken);
   --code-bg: var(--jira-dark-surface-sunken);
@@ -210,6 +216,20 @@
 
 .app-theme-dark .active-sprint-divider {
   border-color: #2c333a;
+}
+
+/* ── JL-490: top-bar icon buttons ────────────────────────────────────────────
+   .icon-btn hardcodes #44546f, 2.1:1 on the #1d2125 bar — the bell, help,
+   theme and sidebar-collapse icons were close to invisible. #9fadbc is 7.1:1.
+   The light hover wash (#eaf2ff) became a bright square on dark. */
+.app-theme-dark .icon-btn {
+  color: var(--jira-dark-text-muted);
+}
+
+.app-theme-dark .icon-btn:hover {
+  background: var(--jira-dark-hover);
+  border-color: var(--jira-dark-border);
+  color: var(--jira-dark-text);
 }
 
 /* ── JL-486: dark-mode polish (shared chrome) ─────────────────────────────── */

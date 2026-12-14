@@ -117,11 +117,20 @@ describe('JL-393 page canvas', () => {
         .toLowerCase()
       // BoardPage.css declares .kanban-col twice (layout first, then painting),
       // so take whichever block actually carries the background rather than the
-      // first one ruleBlock() would find.
+      // first one ruleBlock() would find. Since JL-490 that background is a
+      // --board-* token, resolved here through the file's light :root block.
       const boardCss = stripComments(read('pages/BoardPage/BoardPage.css'))
+      const rootBlock = ruleBlock(boardCss, ':root') || ''
+      const resolve = (value) => {
+        const token = value.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1]
+        if (!token) return value
+        return rootBlock.match(new RegExp(`${token}\\s*:\\s*([^;]+);`))?.[1]?.trim()
+      }
       const well = [...boardCss.matchAll(/^\.kanban-col\s*\{([^}]*)\}/gm)]
-        .map((m) => m[1].match(/background:\s*(#[0-9a-f]{6})/i)?.[1])
-        .find(Boolean)
+        .map((m) => m[1].match(/background:\s*([^;]+);/)?.[1]?.trim())
+        .filter(Boolean)
+        .map(resolve)
+        .find((v) => /^#[0-9a-f]{6}$/i.test(v || ''))
         ?.toLowerCase()
       expect(well, '.kanban-col should paint its own sunken background').toBeTruthy()
 

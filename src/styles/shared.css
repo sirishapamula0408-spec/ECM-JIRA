@@ -464,14 +464,18 @@ input,
 select,
 textarea {
   width: 100%;
-  border: 1px solid var(--jira-border);
+  /* JL-490: control tokens, not --jira-surface/--jira-text, which stay light in
+     dark mode (JL-392) — every hand-rolled field (the top-bar search, board and
+     backlog filters, native selects) was a white box on the dark canvas. MUI
+     fields are unaffected: .MuiInputBase-input sets its own background. */
+  border: 1px solid var(--jira-control-border);
   border-radius: 4px;
   padding: 7px 10px;
   font: inherit;
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
-  color: var(--jira-text);
-  background: var(--jira-surface);
+  color: var(--jira-control-text);
+  background: var(--jira-control-bg);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
