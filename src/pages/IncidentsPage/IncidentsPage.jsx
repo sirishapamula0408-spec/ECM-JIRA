@@ -7,6 +7,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import { usePermissions } from '../../hooks/usePermissions'
 import { EmptyState } from '../../components/common/EmptyState'
 import { RelativeTime } from '../../components/common/RelativeTime'
+import { useConfirm } from '../../components/common/useConfirm'
 import {
   fetchIncidents, fetchIncident, createIncident, updateIncident, addTimelineEntry,
   fetchSchedules, createSchedule, deleteSchedule, fetchShifts, createShift, deleteShift,
@@ -36,6 +37,7 @@ function durationLabel(startedAt, resolvedAt) {
 export function IncidentsPage() {
   usePageTitle('Incidents')
   const { isAdmin } = usePermissions()
+  const { confirm, confirmDialog } = useConfirm()
   const [incidents, setIncidents] = useState([])
   const [filter, setFilter] = useState({ status: '', severity: '' })
   const [selected, setSelected] = useState(null)
@@ -181,12 +183,52 @@ export function IncidentsPage() {
                   <TextField size="small" type="datetime-local" label="Starts" InputLabelProps={{ shrink: true }} value={newShift.startsAt} onChange={(e) => setNewShift({ ...newShift, startsAt: e.target.value })} />
                   <TextField size="small" type="datetime-local" label="Ends" InputLabelProps={{ shrink: true }} value={newShift.endsAt} onChange={(e) => setNewShift({ ...newShift, endsAt: e.target.value })} />
                   <Button variant="outlined" onClick={handleAddShift}>Add shift</Button>
-                  <Button color="error" onClick={() => deleteSchedule(activeSchedule).then(() => { setActiveSchedule(null); loadSchedules() })}>Delete schedule</Button>
+                  <Button
+                    color="error"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: 'Delete on-call schedule?',
+                        message: 'Delete this schedule and all of its shifts? This action cannot be undone.',
+                        confirmLabel: 'Delete',
+                        danger: true,
+                      })
+                      if (!ok) return
+                      try {
+                        await deleteSchedule(activeSchedule)
+                        setActiveSchedule(null)
+                        loadSchedules()
+                      } catch (e) {
+                        setError(e?.message || 'Failed to delete schedule')
+                      }
+                    }}
+                  >
+                    Delete schedule
+                  </Button>
                 </Stack>
                 <List dense>
                   {shifts.map((sh) => (
                     <ListItem key={sh.id} secondaryAction={
-                      <IconButton edge="end" onClick={() => deleteShift(sh.id).then(() => loadOnCall(activeSchedule))}><DeleteOutlineIcon /></IconButton>
+                      <IconButton
+                        edge="end"
+                        aria-label={`Delete shift for ${sh.user_email}`}
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: 'Delete shift?',
+                            message: `Remove shift for ${sh.user_email}?`,
+                            confirmLabel: 'Delete',
+                            danger: true,
+                          })
+                          if (!ok) return
+                          try {
+                            await deleteShift(sh.id)
+                            loadOnCall(activeSchedule)
+                          } catch (e) {
+                            setError(e?.message || 'Failed to delete shift')
+                          }
+                        }}
+                      >
+                        <DeleteOutlineIcon />
+                      </IconButton>
                     }>
                       <ListItemText primary={sh.user_email} secondary={`${new Date(sh.starts_at).toLocaleString()} → ${new Date(sh.ends_at).toLocaleString()}`} />
                     </ListItem>
@@ -288,6 +330,7 @@ export function IncidentsPage() {
           )}
         </Box>
       </Box>
+      {confirmDialog}
     </Box>
   )
 }

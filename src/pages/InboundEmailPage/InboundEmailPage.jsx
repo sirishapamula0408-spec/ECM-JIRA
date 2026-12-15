@@ -10,6 +10,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useAuth } from '../../context/AuthContext'
 import { EmptyState } from '../../components/common/EmptyState'
 import { RelativeTime } from '../../components/common/RelativeTime'
+import { useConfirm } from '../../components/common/useConfirm'
 import { ISSUE_TYPES } from '../../constants'
 import './InboundEmailPage.css'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -20,6 +21,7 @@ export function InboundEmailPage() {
   usePageTitle('Inbound Email')
   const { isAdmin } = usePermissions()
   const { authUser } = useAuth()
+  const { confirm, confirmDialog } = useConfirm()
   const [settings, setSettings] = useState([])
   const [log, setLog] = useState([])
   const [projects, setProjects] = useState([])
@@ -68,8 +70,19 @@ export function InboundEmailPage() {
   }
 
   async function handleDelete(id) {
-    await deleteInboundEmailSetting(id)
-    load()
+    const ok = await confirm({
+      title: 'Delete inbound email mapping?',
+      message: 'Emails sent to this mailbox will no longer be routed automatically.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await deleteInboundEmailSetting(id)
+      load()
+    } catch (err) {
+      setError(err?.message || 'Failed to delete mapping')
+    }
   }
 
   // JL-304: verify SMTP connectivity and send a test email to the current admin.
@@ -226,6 +239,7 @@ export function InboundEmailPage() {
           </div>
         ))}
       </div>
+      {confirmDialog}
     </section>
   )
 }

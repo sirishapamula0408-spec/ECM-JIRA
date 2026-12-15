@@ -47,8 +47,8 @@ const variant = (step, weight = WEIGHT.regular) => ({
 
 /** Colour tokens that MUI needs to know about, per theme mode. */
 const PALETTE = {
-  light: { bg: '#ffffff', paper: '#ffffff', text: '#172b4d', muted: '#5e6c84', divider: '#dfe1e6' },
-  dark: { bg: '#1d2125', paper: '#22272b', text: '#dfe1e6', muted: '#9fadbc', divider: '#2c333a' },
+  light: { bg: '#ffffff', paper: '#ffffff', text: '#172b4d', muted: '#5e6c84', divider: '#dfe1e6', primary: '#0052cc' },
+  dark: { bg: '#1d2125', paper: '#22272b', text: '#dfe1e6', muted: '#9fadbc', divider: '#2c333a', primary: '#579dff' },
 }
 
 export function buildMuiTheme(mode = 'light') {
@@ -56,13 +56,24 @@ export function buildMuiTheme(mode = 'light') {
   return createTheme({
     palette: {
       mode,
-      primary: { main: '#0052cc' },      // --jira-blue
+      primary: { main: c.primary },      // --jira-blue (light) / #579dff WCAG AA (dark, JL-514)
       error: { main: '#de350b' },        // --jira-danger
       warning: { main: '#ff991f' },      // --jira-warning
       success: { main: '#00875a' },      // --jira-success
       background: { default: c.bg, paper: c.paper },
       text: { primary: c.text, secondary: c.muted },
       divider: c.divider,
+    },
+    // JL-510: keep MUI zIndex explicitly aligned with variables.css --z-* tokens
+    zIndex: {
+      mobileStepper: 1000,
+      fab: 1050,
+      speedDial: 1050,
+      appBar: 1100,
+      drawer: 1200,
+      modal: 1300,
+      snackbar: 1400,
+      tooltip: 1500,
     },
     components: {
       // MUI's size variants carry their OWN rem font-sizes, independent of

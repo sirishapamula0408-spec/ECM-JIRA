@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { downloadProjectExport, importIssues, readCsvFile, CsvReadError } from '../../api/importExportApi'
 import './ImportExportModal.css'
 import { useBackdropClose } from '../../hooks/useBackdropClose'
+import { useModalDialog } from '../../hooks/useModalDialog'
 
 export function ImportExportModal({ projectId, onClose, onImported, canImport = true, initialTab = 'export' }) {
   // JL-288: Viewers (canImport=false) may only export. Force the Export tab and
@@ -116,11 +117,20 @@ export function ImportExportModal({ projectId, onClose, onImported, canImport = 
   }
 
   const backdrop = useBackdropClose(onClose)
+  const { dialogRef, handleDialogKeyDown } = useModalDialog(onClose)
   return (
-    <div className="ie-overlay" {...backdrop}>
-      <div className="ie-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="ie-overlay" role="presentation" {...backdrop}>
+      <div
+        className="ie-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-export-title"
+        ref={dialogRef}
+        onKeyDown={handleDialogKeyDown}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="ie-header">
-          <h3>{canImport ? 'Import / Export issues' : 'Export issues'}</h3>
+          <h3 id="import-export-title">{canImport ? 'Import / Export issues' : 'Export issues'}</h3>
           <button className="ie-close" type="button" onClick={onClose} aria-label="Close">&times;</button>
         </div>
         <div className="ie-tabs">
@@ -185,6 +195,7 @@ export function ImportExportModal({ projectId, onClose, onImported, canImport = 
 
             <textarea
               className="ie-textarea"
+              aria-label="CSV content to import"
               rows={7}
               value={csv}
               onChange={(e) => { setCsv(e.target.value); setPreview(null); setFileName('') }}

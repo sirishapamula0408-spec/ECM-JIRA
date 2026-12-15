@@ -61,12 +61,13 @@ describe('ConfirmDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(1)
   })
 
-  it('renders the danger variant with an error-colored confirm button', () => {
+  it('renders the danger variant with an error-colored confirm button and autofocuses cancel', () => {
     render(
-      <ConfirmDialog open title="Delete?" confirmLabel="Delete" danger onConfirm={() => {}} onCancel={() => {}} />,
+      <ConfirmDialog open title="Delete?" confirmLabel="Delete" cancelLabel="Cancel" danger onConfirm={() => {}} onCancel={() => {}} />,
     )
     const btn = screen.getByRole('button', { name: 'Delete' })
     expect(btn.className).toMatch(/colorError/)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }))
   })
 
   it('disables both buttons while busy', () => {

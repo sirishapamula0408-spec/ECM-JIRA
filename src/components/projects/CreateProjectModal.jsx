@@ -6,6 +6,7 @@ import { projectLogoProblem, PROJECT_LOGO_TYPES } from '../../utils/projectLogo'
 import { displayNameFromEmail } from '../../utils/helpers'
 import './CreateProjectModal.css'
 import { useBackdropClose } from '../../hooks/useBackdropClose'
+import { useModalDialog } from '../../hooks/useModalDialog'
 
 export function CreateProjectModal({ onClose, onProjectCreated }) {
   const { members, profile } = useMembers()
@@ -133,16 +134,22 @@ export function CreateProjectModal({ onClose, onProjectCreated }) {
   }
 
   const backdrop = useBackdropClose(onClose)
+  const { dialogRef, handleDialogKeyDown } = useModalDialog(onClose)
   return (
     <div className="overlay" role="presentation" {...backdrop}>
       <form
         className="create-project-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-project-title"
+        ref={dialogRef}
+        onKeyDown={handleDialogKeyDown}
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
         {/* Header */}
         <div className="create-project-header">
-          <h2>Create project</h2>
+          <h2 id="create-project-title">Create project</h2>
           <button
             type="button"
             className="create-project-close"
@@ -160,10 +167,11 @@ export function CreateProjectModal({ onClose, onProjectCreated }) {
 
           {/* Project Name */}
           <div className="create-project-field">
-            <label>
+            <label htmlFor="create-project-name">
               Project name <span className="create-project-required">*</span>
             </label>
             <input
+              id="create-project-name"
               required
               placeholder="e.g. Website Redesign"
               value={form.name}
@@ -173,10 +181,11 @@ export function CreateProjectModal({ onClose, onProjectCreated }) {
 
           {/* Key */}
           <div className="create-project-field">
-            <label>
+            <label htmlFor="create-project-key">
               Key <span className="create-project-required">*</span>
             </label>
             <input
+              id="create-project-key"
               required
               placeholder="e.g. WEB"
               value={form.key}
@@ -228,8 +237,9 @@ export function CreateProjectModal({ onClose, onProjectCreated }) {
           {/* Type + Lead */}
           <div className="create-project-row">
             <div className="create-project-field">
-              <label>Project type</label>
+              <label htmlFor="create-project-type">Project type</label>
               <select
+                id="create-project-type"
                 value={form.type}
                 onChange={(e) => update('type', e.target.value)}
               >
@@ -240,8 +250,9 @@ export function CreateProjectModal({ onClose, onProjectCreated }) {
             </div>
 
             <div className="create-project-field">
-              <label>Project lead <span className="create-project-required">*</span></label>
+              <label htmlFor="create-project-lead">Project lead <span className="create-project-required">*</span></label>
               <select
+                id="create-project-lead"
                 required
                 value={form.lead}
                 onChange={(e) => update('lead', e.target.value)}

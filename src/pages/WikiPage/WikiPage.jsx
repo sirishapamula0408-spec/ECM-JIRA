@@ -6,6 +6,7 @@ import { fetchWikiPages, fetchWikiPage, createWikiPage, updateWikiPage, deleteWi
 import { usePermissions } from '../../hooks/usePermissions'
 import { useUnsavedChangesWarning } from '../../hooks/useUnsavedChangesWarning'
 import { RelativeTime } from '../../components/common/RelativeTime'
+import { useConfirm } from '../../components/common/useConfirm'
 import './WikiPage.css'
 import { usePageTitle } from '../../hooks/usePageTitle'
 
@@ -16,6 +17,7 @@ export function WikiPage() {
   usePageTitle('Wiki')
   const { projectId } = useParams()
   const { canEditIssue } = usePermissions(projectId)
+  const { confirm, confirmDialog } = useConfirm()
   const [pages, setPages] = useState([])
   const [selectedPage, setSelectedPage] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
@@ -97,12 +99,19 @@ export function WikiPage() {
   }
 
   async function handleDelete(id) {
+    const ok = await confirm({
+      title: 'Delete wiki page?',
+      message: 'This wiki page will be permanently deleted. This action cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await deleteWikiPage(id)
       if (selectedPage?.id === id) setSelectedPage(null)
       loadPages()
-    } catch {
-      // ignore
+    } catch (err) {
+      setFeedback({ open: true, message: err?.message || 'Failed to delete wiki page.', severity: 'error' })
     }
   }
 
@@ -412,6 +421,7 @@ export function WikiPage() {
           {feedback.message}
         </Alert>
       </Snackbar>
+      {confirmDialog}
     </section>
   )
 }

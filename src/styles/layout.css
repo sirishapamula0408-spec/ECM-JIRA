@@ -328,17 +328,36 @@
   }
 }
 
-/* Mobile — hide sidebar, full-width content, bottom-nav clearance,
-   horizontally scrollable board, single-column forms/grids (JL-60) */
+/* Mobile — sidebar becomes a toggleable slide-over drawer (JL-516),
+   full-width content, bottom-nav clearance, horizontally scrollable board,
+   single-column forms/grids (JL-60) */
 @media (max-width: 767px) {
-  /* Mobile: the sidebar is hidden below, so the content column is the row. */
   .workspace,
   .workspace.sidebar-collapsed {
     display: flex;
   }
 
-  .sidebar {
+  .workspace:not(.sidebar-collapsed) .sidebar {
     display: none;
+  }
+
+  .workspace.sidebar-collapsed .sidebar {
+    display: flex;
+    position: fixed;
+    top: var(--topbar-height, 64px);
+    left: 0;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    width: 260px;
+    z-index: var(--z-drawer);
+    background: var(--surface, #ffffff);
+    border-right: 1px solid var(--border, #dfe1e6);
+    box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+    overflow-y: auto;
+  }
+
+  .workspace.sidebar-collapsed .sidebar .nav-label,
+  .workspace.sidebar-collapsed .sidebar .sidebar-section-label {
+    display: inline;
   }
 
   /* Clear the fixed MobileBottomNav (56px + safe area) */

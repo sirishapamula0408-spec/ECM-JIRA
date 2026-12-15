@@ -739,6 +739,13 @@ export function IssueDetailPage() {
   }
 
   async function handleDeleteAttachment(id) {
+    const ok = await confirm({
+      title: 'Delete attachment?',
+      message: 'Remove this attachment permanently? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await deleteAttachment(id)
       setAttachments((prev) => prev.filter((a) => a.id !== id))
@@ -859,6 +866,13 @@ export function IssueDetailPage() {
   }
 
   async function handleDeleteCustomField(fieldId) {
+    const ok = await confirm({
+      title: 'Delete custom field?',
+      message: 'Deleting this custom field will remove its values across issues in this project.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await deleteCustomField(fieldId)
       setCustomFields((prev) => prev.filter((f) => f.id !== fieldId))

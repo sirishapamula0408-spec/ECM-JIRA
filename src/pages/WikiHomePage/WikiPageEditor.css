@@ -297,7 +297,7 @@
 /* ── "/" menu and @mentions ──────────────────────────────── */
 .pe-suggest {
   position: fixed;
-  z-index: 1400;
+  z-index: var(--z-dropdown);
   width: 280px;
   max-height: 270px;
   overflow-y: auto;

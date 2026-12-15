@@ -87,16 +87,19 @@
   --spacing-xl: 24px;
   --spacing-xxl: 32px;
 
-  /* ── Z-index scale ──
+  /* ── Z-index scale (JL-510: aligned with MUI theme zIndex) ──
      Documented layering order (low → high). Use these tokens instead of
      hard-coded z-index values so stacking stays predictable across the app. */
   --z-base: 0;            /* default in-flow content                       */
-  --z-dropdown: 40;       /* menus, autocomplete, popovers                 */
-  --z-sticky: 50;         /* sticky headers / toolbars                     */
-  --z-overlay: 100;       /* generic overlays / scrims                     */
-  --z-modal-backdrop: 190;/* dimmed backdrop behind a modal               */
-  --z-modal: 200;         /* modal / dialog surface                       */
-  --z-toast: 300;         /* transient toasts / snackbars (always on top)  */
+  --z-sticky: 100;        /* sticky headers / toolbars                     */
+  --z-dropdown: 1050;     /* menus, autocomplete, popovers                 */
+  --z-appbar: 1100;       /* topbar, mobile bottom nav (matches MUI appBar)*/
+  --z-drawer: 1200;       /* slide-out drawers (matches MUI drawer)        */
+  --z-overlay: 1250;      /* generic overlays / scrims                     */
+  --z-modal-backdrop: 1290;/* dimmed backdrop behind a modal               */
+  --z-modal: 1300;        /* modal / dialog surface (matches MUI modal)    */
+  --z-toast: 1400;        /* transient toasts / snackbars (MUI snackbar)   */
+  --z-tooltip: 1500;      /* tooltips & skip-to-content (MUI tooltip)      */
 
   /* ── Motion / transition tokens ──
      Standard durations + easing curves for consistent micro-interactions. */

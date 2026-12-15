@@ -826,8 +826,8 @@ textarea:focus {
 }
 
 .skeleton-card {
-  background: var(--jira-surface);
-  border: 1px solid var(--jira-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 12px;
 }
@@ -839,8 +839,8 @@ textarea:focus {
 }
 
 .skeleton-panel {
-  background: var(--jira-surface);
-  border: 1px solid var(--jira-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 16px;
   display: grid;
@@ -850,7 +850,7 @@ textarea:focus {
 .skeleton-line {
   height: 14px;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--jira-border) 25%, #e8eaef 50%, var(--jira-border) 75%);
+  background: linear-gradient(90deg, var(--border) 25%, var(--surface-sunken) 50%, var(--border) 75%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }

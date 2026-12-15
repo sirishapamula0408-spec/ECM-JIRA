@@ -188,6 +188,17 @@ export function WikiSidebar({ data, loading, collapsed = false, onSpacesChanged 
           </li>
         </ul>
       ) : (
+        <>
+        {/* JL-516: at <=900px CSS collapses the sidebar to a 56px rail and hides
+            .wiki-sidebar-scroll; render the compact rail icons so the strip is
+            never blank. */}
+        <ul className="wiki-nav wiki-nav--rail wiki-nav--narrow-rail">
+          <li>
+            <NavLink to="/wiki/home" className="wiki-nav-row" title="For you" aria-label="For you">
+              <span className="wiki-nav-icon"><ForYouIcon /></span>
+            </NavLink>
+          </li>
+        </ul>
         <div className="wiki-sidebar-scroll">
           <ul className="wiki-nav">
             <li>
@@ -258,6 +269,7 @@ export function WikiSidebar({ data, loading, collapsed = false, onSpacesChanged 
             </section>
           )}
         </div>
+        </>
       )}
 
       {/*
