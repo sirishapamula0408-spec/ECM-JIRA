@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Box, Button, Chip, Paper, Stack, TextField, Typography, Table, TableHead,
   TableRow, TableCell, TableBody, Alert, CircularProgress, TablePagination,
@@ -34,19 +34,45 @@ export function AuditLogPage() {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(ROWS_PER_PAGE_OPTIONS[1])
 
+  const requestIdRef = useRef(0)
+  const isInitialMountRef = useRef(true)
+
   const load = useCallback(() => {
+    const reqId = ++requestIdRef.current
     setLoading(true)
     setError('')
     fetchAuditLog({ ...filters, limit: rowsPerPage, offset: page * rowsPerPage })
       .then((data) => {
+        if (reqId !== requestIdRef.current) return
         setEntries(Array.isArray(data?.entries) ? data.entries : [])
         setTotal(data?.total ?? 0)
       })
-      .catch((err) => setError(err.message || 'Failed to load audit log'))
-      .finally(() => setLoading(false))
+      .catch((err) => {
+        if (reqId !== requestIdRef.current) return
+        setError(err.message || 'Failed to load audit log')
+      })
+      .finally(() => {
+        if (reqId === requestIdRef.current) setLoading(false)
+      })
   }, [filters, page, rowsPerPage])
 
-  useEffect(() => { if (isAdmin) load() }, [load, isAdmin])
+  // JL-519: debounce filter typing (250ms) and cancel stale responses via
+  // requestIdRef so rapid keystrokes never race or overwrite newer results.
+  useEffect(() => {
+    if (!isAdmin) return undefined
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false
+      load()
+      return undefined
+    }
+    const hasTextFilter = Boolean(filters.actor || filters.action)
+    if (!hasTextFilter) {
+      load()
+      return undefined
+    }
+    const timer = setTimeout(load, 250)
+    return () => clearTimeout(timer)
+  }, [load, isAdmin, filters.actor, filters.action])
 
   // A narrowed filter can leave the user on a page that no longer exists, which
   // would show an empty table over a non-zero total. Go back to the first page

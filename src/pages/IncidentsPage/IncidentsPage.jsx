@@ -56,13 +56,21 @@ export function IncidentsPage() {
   const loadIncidents = useCallback(() => {
     fetchIncidents(filter)
       .then((d) => setIncidents(Array.isArray(d) ? d : []))
-      .catch(() => setIncidents([]))
+      .catch((err) => {
+        setIncidents([])
+        setError(err?.message || 'Failed to load incidents')
+      })
   }, [filter])
 
   useEffect(loadIncidents, [loadIncidents])
 
   const loadSchedules = useCallback(() => {
-    fetchSchedules().then((d) => setSchedules(Array.isArray(d) ? d : [])).catch(() => setSchedules([]))
+    fetchSchedules()
+      .then((d) => setSchedules(Array.isArray(d) ? d : []))
+      .catch((err) => {
+        setSchedules([])
+        setError(err?.message || 'Failed to load on-call schedules')
+      })
   }, [])
 
   useEffect(loadSchedules, [loadSchedules])

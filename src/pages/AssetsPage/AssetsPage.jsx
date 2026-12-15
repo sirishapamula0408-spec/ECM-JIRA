@@ -35,9 +35,11 @@ export function AssetsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null) // asset id or null
   const [form, setForm] = useState(EMPTY_ASSET)
+  const [dialogError, setDialogError] = useState('')
 
   const [typeDialogOpen, setTypeDialogOpen] = useState(false)
   const [newType, setNewType] = useState({ name: '', icon: '' })
+  const [typeDialogError, setTypeDialogError] = useState('')
 
   const { isAdmin } = usePermissions()
   const { confirm, confirmDialog } = useConfirm()
@@ -60,12 +62,14 @@ export function AssetsPage() {
 
   function openCreate() {
     setEditing(null)
+    setDialogError('')
     setForm({ ...EMPTY_ASSET, asset_type_id: types[0]?.id || '' })
     setDialogOpen(true)
   }
 
   function openEdit(asset) {
     setEditing(asset.id)
+    setDialogError('')
     setForm({
       name: asset.name,
       asset_type_id: asset.asset_type_id,
@@ -92,7 +96,7 @@ export function AssetsPage() {
 
   async function handleSave(e) {
     e.preventDefault()
-    setError('')
+    setDialogError('')
     const attributes = {}
     for (const { key, value } of form.attributes) {
       if (key.trim()) attributes[key.trim()] = value
@@ -111,7 +115,7 @@ export function AssetsPage() {
       loadAssets()
       loadTypes()
     } catch (err) {
-      setError(err?.data?.error || err?.message || 'Failed to save asset')
+      setDialogError(err?.data?.error || err?.message || 'Failed to save asset')
     }
   }
 
@@ -128,14 +132,14 @@ export function AssetsPage() {
 
   async function handleCreateType(e) {
     e.preventDefault()
-    setError('')
+    setTypeDialogError('')
     try {
       await createAssetType(newType)
       setNewType({ name: '', icon: '' })
       setTypeDialogOpen(false)
       loadTypes()
     } catch (err) {
-      setError(err?.data?.error || err?.message || 'Failed to create asset type')
+      setTypeDialogError(err?.data?.error || err?.message || 'Failed to create asset type')
     }
   }
 
@@ -224,6 +228,9 @@ export function AssetsPage() {
         <form onSubmit={handleSave}>
           <DialogContent>
             <Stack spacing={2} mt={0.5}>
+              {dialogError && (
+                <Alert severity="error" onClose={() => setDialogError('')}>{dialogError}</Alert>
+              )}
               <TextField
                 label="Name" required value={form.name} autoFocus
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -288,6 +295,9 @@ export function AssetsPage() {
         <form onSubmit={handleCreateType}>
           <DialogContent>
             <Stack spacing={2} mt={0.5}>
+              {typeDialogError && (
+                <Alert severity="error" onClose={() => setTypeDialogError('')}>{typeDialogError}</Alert>
+              )}
               <TextField
                 label="Name" required autoFocus value={newType.name}
                 onChange={(e) => setNewType((t) => ({ ...t, name: e.target.value }))}

@@ -104,7 +104,7 @@ describe('JL-493 — List row actions', () => {
 
 describe('JL-493 — Workflow editor transition rules', () => {
   it('renders rules as stacked cards, not a table squeezed into the inspector', () => {
-    const jsx = read('pages/WorkflowEditorPage/WorkflowEditorPage.jsx')
+    const jsx = read('pages/WorkflowEditorPage/WorkflowPropertiesPanels.jsx')
     expect(jsx).not.toMatch(/className="wfe-rules-table"/)
     expect(jsx).toMatch(/<ul className="wfe-rule-list" aria-label="Transition rules">/)
     const css = read('pages/WorkflowEditorPage/WorkflowEditorPage.css')

@@ -159,6 +159,7 @@ export function QueuesPage() {
   const [selectedId, setSelectedId] = useState(null)
   const [issuesData, setIssuesData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [issuesLoading, setIssuesLoading] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -167,11 +168,14 @@ export function QueuesPage() {
 
   const loadQueues = useCallback(async () => {
     setLoading(true)
+    setLoadError('')
     try {
       const [qs, ps] = await Promise.all([fetchQueues(), fetchProjects()])
       setQueues(qs)
       setProjects(ps)
       setSelectedId((prev) => prev ?? (qs[0]?.id ?? null))
+    } catch (err) {
+      setLoadError(err?.message || 'Failed to load queues')
     } finally {
       setLoading(false)
     }
@@ -217,6 +221,12 @@ export function QueuesPage() {
             onClick={() => { setEditing(null); setEditorOpen(true) }}>New queue</Button>
         )}
       </Stack>
+
+      {loadError && (
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={loadQueues}>Retry</Button>}>
+          {loadError}
+        </Alert>
+      )}
 
       <div className="queues-layout">
         <aside className="queues-sidebar">

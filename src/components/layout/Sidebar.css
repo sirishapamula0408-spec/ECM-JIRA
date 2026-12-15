@@ -65,7 +65,8 @@
   font-weight: var(--font-weight-medium);
 }
 
-.sidebar nav {
+.sidebar nav,
+.sidebar .sidebar-nav-group {
   display: grid;
   gap: 4px;
   margin-top: 4px;
@@ -84,7 +85,8 @@
   overflow: hidden;
 }
 
-.sidebar-box nav {
+.sidebar-box nav,
+.sidebar-box .sidebar-nav-group {
   margin-top: 0;
   padding: 4px;
 }
@@ -488,7 +490,8 @@
   line-height: var(--line-height-md);
 }
 
-.workspace.sidebar-collapsed .sidebar nav {
+.workspace.sidebar-collapsed .sidebar nav,
+.workspace.sidebar-collapsed .sidebar .sidebar-nav-group {
   justify-items: center;
 }
 

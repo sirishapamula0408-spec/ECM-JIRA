@@ -53,13 +53,15 @@ describe('JL-279 sidebar a11y', () => {
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
-  it('every nav landmark has a distinguishing accessible name', () => {
+  it('every nav section has a distinguishing accessible name without nested nav landmarks', () => {
     renderSidebar()
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Workspace tools' })).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Views and dashboards' })).toBeInTheDocument()
-    // No unnamed nav landmarks remain
-    screen.getAllByRole('navigation').forEach((nav) => {
+    expect(screen.getByRole('group', { name: 'Main navigation' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Workspace tools' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Views and dashboards' })).toBeInTheDocument()
+    // Single top-level navigation landmark (JL-518: no nested nav landmarks)
+    const navs = screen.getAllByRole('navigation')
+    expect(navs).toHaveLength(1)
+    navs.forEach((nav) => {
       expect(nav).toHaveAccessibleName()
     })
   })
