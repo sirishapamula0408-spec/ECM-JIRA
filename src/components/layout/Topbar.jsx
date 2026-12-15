@@ -320,7 +320,15 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
           </button>
         )}
         <div className="topbar-notif-wrap" style={{ position: 'relative' }}>
-          <button className="icon-btn icon-badge" type="button" aria-label="Notifications" title="Notifications" onClick={() => setIsNotifOpen((c) => !c)}>
+          <button
+            className="icon-btn icon-badge"
+            type="button"
+            aria-label="Notifications"
+            aria-haspopup="dialog"
+            aria-expanded={isNotifOpen}
+            title="Notifications"
+            onClick={() => setIsNotifOpen((c) => !c)}
+          >
             <HeaderPanelIcon name="notifications" />
             {unreadCount > 0 && <span className="dot notif-count-dot">{unreadCount > 9 ? '9+' : unreadCount}</span>}
             {unreadCount === 0 && <span className="dot" style={{ display: 'none' }} />}
@@ -358,13 +366,24 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
             type="button"
             style={ownAvatarStyle}
             aria-label="Open user menu"
+            aria-haspopup="menu"
+            aria-expanded={isUserMenuOpen}
             title="Open user menu"
             onClick={() => setIsUserMenuOpen((current) => !current)}
           >
             {avatarText}
           </button>
           {isUserMenuOpen && (
-            <div className="topbar-user-menu" role="menu">
+            <div
+              className="topbar-user-menu"
+              role="menu"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setIsThemeMenuOpen(false)
+                  setIsUserMenuOpen(false)
+                }
+              }}
+            >
               <div className="topbar-user-header">
                 <span className="avatar topbar-user-avatar" style={ownAvatarStyle}>{avatarText}</span>
                 <div>
@@ -384,7 +403,7 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
               {/* JL-298: Profile and "Account settings" both routed to /profile
                   (redundant). Profile is the account page in this app, so the
                   duplicate item was removed and Profile kept. */}
-              <button className="topbar-user-item" type="button" onClick={() => { setIsUserMenuOpen(false); navigate('/profile') }}>
+              <button className="topbar-user-item" type="button" role="menuitem" onClick={() => { setIsUserMenuOpen(false); navigate('/profile') }}>
                 <span className="topbar-user-item-icon"><HeaderPanelIcon name="profile" /></span>
                 Profile
               </button>
@@ -396,6 +415,7 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
                 <button
                   className="topbar-user-item"
                   type="button"
+                  role="menuitem"
                   aria-haspopup="menu"
                   aria-expanded={isThemeMenuOpen}
                   onClick={() => setIsThemeMenuOpen((current) => !current)}
@@ -436,7 +456,7 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
               {/* JL-201: log out to the home address. Logout used to leave the URL
                   as it was, so the next login happened on that page and could
                   never land on the Projects list. */}
-              <button className="topbar-user-item" type="button" onClick={() => { setIsUserMenuOpen(false); handleLogout(); navigate('/', { replace: true }) }}>
+              <button className="topbar-user-item" type="button" role="menuitem" onClick={() => { setIsUserMenuOpen(false); handleLogout(); navigate('/', { replace: true }) }}>
                 <span className="topbar-user-item-icon"><HeaderPanelIcon name="logout" /></span>
                 Log out
               </button>

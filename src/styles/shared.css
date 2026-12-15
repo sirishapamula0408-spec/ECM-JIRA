@@ -630,6 +630,43 @@ textarea:focus {
   background: var(--priority-low-accent);
 }
 
+/* JL-500: non-color SVG priority badge (replaces dot-only indicator) */
+.priority-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.priority-badge.priority-highest {
+  background: transparent;
+  color: var(--priority-highest-accent);
+}
+
+.priority-badge.priority-high {
+  background: transparent;
+  color: var(--priority-high-accent);
+}
+
+.priority-badge.priority-medium {
+  background: transparent;
+  color: var(--priority-medium-accent);
+}
+
+.priority-badge.priority-low {
+  background: transparent;
+  color: var(--priority-low-accent);
+}
+
+.priority-badge.priority-lowest {
+  background: transparent;
+  color: var(--priority-low-accent);
+}
+
 .issue-type-badge {
   background: #ebecf0;
   color: #42526e;

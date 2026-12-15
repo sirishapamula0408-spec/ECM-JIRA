@@ -1,9 +1,9 @@
 import { ISSUE_STATUSES } from '../../constants'
 import { DueDateBadge } from './DueDateBadge'
+import { PriorityBadge } from '../common/PriorityBadge'
 import { avatarStyle } from '../../utils/avatarColour'
 
 export function IssueRow({ issue, onMove, dark = false }) {
-  const priorityClass = issue.priority === 'High' ? 'priority-high' : issue.priority === 'Medium' ? 'priority-medium' : 'priority-low'
   return (
     <div className={`issue-row${dark ? ' issue-row-dark' : ''}`}>
       <div className="issue-row-main">
@@ -11,7 +11,7 @@ export function IssueRow({ issue, onMove, dark = false }) {
         <p>{issue.title}</p>
       </div>
       <div className="issue-row-meta">
-        <span className={`priority-mark ${priorityClass}`} />
+        <PriorityBadge priority={issue.priority} />
         <span className="issue-type-badge">{issue.issueType}</span>
         <DueDateBadge dueDate={issue.dueDate} status={issue.status} />
         {issue.watcherCount > 0 && (

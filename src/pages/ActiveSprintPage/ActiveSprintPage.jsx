@@ -9,6 +9,7 @@ import './ActiveSprintPage.css'
 import { avatarStyle } from '../../utils/avatarColour'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useConfirm } from '../../components/common/useConfirm'
+import { PriorityBadge } from '../../components/common/PriorityBadge'
 import { issueHref } from '../../utils/issueRef'
 import { sprintsForProject } from '../../utils/sprints'
 
@@ -232,7 +233,7 @@ function SprintBoard({ sprint, issues, handleMove, handleCompleteSprint, handleU
                 </div>
                 <h4 className="active-sprint-card__title">{issue.title}</h4>
                 <div className="active-sprint-card__bottom">
-                  <span className={`priority-mark priority-${(issue.priority || 'medium').toLowerCase()}`} title={issue.priority} />
+                  <PriorityBadge priority={issue.priority} />
                   {issue.assignee && (
                     <span className="member-avatar" title={issue.assignee} style={avatarStyle(issue.assignee)}>
                       {issue.assignee.charAt(0).toUpperCase()}
