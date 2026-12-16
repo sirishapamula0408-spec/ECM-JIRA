@@ -138,7 +138,7 @@ describe('JL-277 launch sidebar', () => {
   it('renders the Main navigation block for the kept Projects section', () => {
     renderSidebar()
     // JL-282: with Projects kept, the primary nav landmark renders again.
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Main navigation' })).toBeInTheDocument()
     // The "Show Projects" restore button only appears once Projects is hidden via the menu.
     expect(screen.queryByText('Show Projects')).toBeNull()
   })
@@ -184,6 +184,6 @@ describe('Sidebar header (JL-153: moved to the shared top bar)', () => {
   it('still renders its navigation', () => {
     // The header went; the sidebar's actual job did not.
     renderSidebar()
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Main navigation' })).toBeInTheDocument()
   })
 })

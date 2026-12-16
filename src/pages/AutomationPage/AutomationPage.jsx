@@ -30,6 +30,7 @@ export function AutomationPage() {
   const [projectId, setProjectId] = useState(routeProjectId ? Number(routeProjectId) : null)
   const [rules, setRules] = useState([])
   const [logs, setLogs] = useState([])
+  const [loading, setLoading] = useState(false)
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState('')
   const { isAdmin } = usePermissions(projectId)
@@ -53,8 +54,22 @@ export function AutomationPage() {
   // in a loop.
   const reload = useCallback(() => {
     if (!projectId) return
-    fetchAutomationRules(projectId).then((d) => setRules(Array.isArray(d) ? d : [])).catch(() => setRules([]))
-    fetchAutomationLogs(projectId).then((d) => setLogs(Array.isArray(d) ? d : [])).catch(() => setLogs([]))
+    setLoading(true)
+    setError('')
+    Promise.all([
+      fetchAutomationRules(projectId),
+      fetchAutomationLogs(projectId),
+    ])
+      .then(([rulesData, logsData]) => {
+        setRules(Array.isArray(rulesData) ? rulesData : [])
+        setLogs(Array.isArray(logsData) ? logsData : [])
+      })
+      .catch((err) => {
+        setRules([])
+        setLogs([])
+        setError(err?.message || 'Failed to load automation rules')
+      })
+      .finally(() => setLoading(false))
   }, [projectId])
   useEffect(() => { reload() }, [reload])
 
@@ -71,13 +86,21 @@ export function AutomationPage() {
   }
 
   async function toggle(rule) {
-    await updateAutomationRule(rule.id, { enabled: !rule.enabled }).catch(() => {})
-    reload()
+    try {
+      await updateAutomationRule(rule.id, { enabled: !rule.enabled })
+      reload()
+    } catch (err) {
+      setError(err?.message || 'Failed to update rule')
+    }
   }
   async function remove(rule) {
     if (!(await confirm({ title: 'Delete rule?', message: `Delete rule "${rule.name}"?`, confirmLabel: 'Delete', danger: true }))) return
-    await deleteAutomationRule(rule.id).catch(() => {})
-    reload()
+    try {
+      await deleteAutomationRule(rule.id)
+      reload()
+    } catch (err) {
+      setError(err?.message || 'Failed to delete rule')
+    }
   }
 
   const actionValueField = () => {
@@ -106,6 +129,7 @@ export function AutomationPage() {
           </select>
         )}
       </div>
+      {loading && <p className="au-loading" role="status">Loading automation rules…</p>}
       <p className="au-sub">WHEN a trigger fires, IF the condition matches, THEN run an action.</p>
 
       {isAdmin && (

@@ -274,6 +274,7 @@ function AppContent() {
             <Route path="starred" element={<WikiListPage />} />
             <Route path="search" element={<WikiSearchPage />} />
             <Route path="apps" element={<WikiAppsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
 
           {/* JL-65/JL-80: Spaces are cross-project by design, so the
@@ -289,6 +290,7 @@ function AppContent() {
                 (/spaces/ENG) because a key is what people say and type —
                 the same reasoning as JL-148 for issue URLs. */}
             <Route path=":spaceKey" element={<SpaceViewPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
 
           {/* ── JIRA Lite ───────────────────────────────────────────────

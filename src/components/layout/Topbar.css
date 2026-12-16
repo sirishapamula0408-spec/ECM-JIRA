@@ -100,7 +100,7 @@
 .topbar-search-status {
   flex-shrink: 0;
   font-size: var(--font-size-sm);
-  color: var(--jira-text-subtle, #6b778c);
+  color: var(--text-subtle, #6b778c);
 }
 
 .topbar-search-section-label {
@@ -109,12 +109,12 @@
   font-weight: var(--font-weight-bold);
   text-transform: uppercase;
   letter-spacing: var(--letter-spacing-caps);
-  color: var(--jira-text-subtle, #6b778c);
+  color: var(--text-subtle, #6b778c);
 }
 
 .topbar-search-empty {
   padding: 12px 10px;
-  color: var(--jira-text-subtle, #6b778c);
+  color: var(--text-subtle, #6b778c);
   font-size: var(--font-size-sm);
 }
 

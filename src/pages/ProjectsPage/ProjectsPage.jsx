@@ -19,6 +19,8 @@ export function ProjectsPage({ onCreateProject, projectRefreshKey, onProjectDele
   const { canCreateProject, isAdmin } = usePermissions()
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
   const [query, setQuery] = useState('')
   const [openMenuId, setOpenMenuId] = useState(null)
   const [favorites, setFavorites] = useState(() => new Set())
@@ -32,14 +34,17 @@ export function ProjectsPage({ onCreateProject, projectRefreshKey, onProjectDele
     // render.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     setLoading(true)
+    setLoadError('')
     fetchProjects({ includeArchived: showArchived })
       .then((data) => {
         const list = Array.isArray(data) ? data : []
         setProjects(list.sort((a, b) => b.id - a.id))
       })
-      .catch(() => {})
+      .catch((err) => {
+        setLoadError(err?.message || 'Failed to load projects.')
+      })
       .finally(() => setLoading(false))
-  }, [projectRefreshKey, showArchived])
+  }, [projectRefreshKey, showArchived, retryCount])
 
   useEffect(() => {
     fetchFavorites()
@@ -163,7 +168,16 @@ export function ProjectsPage({ onCreateProject, projectRefreshKey, onProjectDele
         </div>
       </div>
 
-      {!loading && projects.length === 0 && !query && (
+      {loadError && (
+        <div className="banner error" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '12px' }}>
+          <span>{loadError}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRetryCount((c) => c + 1)}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!loading && !loadError && projects.length === 0 && !query && (
         <div className="projects-no-access">
           <div className="projects-no-access-icon" aria-hidden="true">
             <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#b3bac5" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">

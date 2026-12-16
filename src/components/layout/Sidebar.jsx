@@ -162,7 +162,7 @@ export function Sidebar({ collapsed, onCreateProject, projectRefreshKey, hasProj
           removes. */}
 
       {primaryItems.length > 0 && (
-      <nav aria-label="Main navigation">
+      <div className="sidebar-nav-group" role="group" aria-label="Main navigation">
         {primaryItems.filter((item) => !(spacesHidden && item.label === 'Projects')).map((item) => {
           if (item.label === 'Projects') {
             return (
@@ -303,7 +303,7 @@ export function Sidebar({ collapsed, onCreateProject, projectRefreshKey, hasProj
             </NavLink>
           )
         })}
-      </nav>
+      </div>
       )}
 
       {primaryItems.length > 0 && !collapsed && spacesHidden && (
@@ -315,7 +315,7 @@ export function Sidebar({ collapsed, onCreateProject, projectRefreshKey, hasProj
       {primaryItems.length > 0 && <div className="sidebar-divider" />}
 
       {productItems.length > 0 && (
-      <nav aria-label="Workspace tools">
+      <div className="sidebar-nav-group" role="group" aria-label="Workspace tools">
         {productItems.map((item) => {
           const isAllowed = hasProjects || item.label === 'Teams' || item.label === 'Members' || item.label === 'Users'
           return isAllowed ? (
@@ -339,11 +339,11 @@ export function Sidebar({ collapsed, onCreateProject, projectRefreshKey, hasProj
             </span>
           )
         })}
-      </nav>
+      </div>
       )}
 
       <div className="sidebar-box">
-        <nav aria-label="Views and dashboards">
+        <div className="sidebar-nav-group" role="group" aria-label="Views and dashboards">
           {utilityItems.map((item) => hasProjects ? (
             <NavLink
               key={`${item.label}-${item.path}`}
@@ -364,14 +364,14 @@ export function Sidebar({ collapsed, onCreateProject, projectRefreshKey, hasProj
               {!collapsed && <span className="nav-label">{item.label}</span>}
             </span>
           ))}
-        </nav>
+        </div>
       </div>
 
       {/* JL-145: plugin-contributed nav items (declarative, safe links only) — hidden while LAUNCH_SIDEBAR is on (JL-277) */}
       {!LAUNCH_SIDEBAR && !hasRestrictedNav && pluginNavItems.length > 0 && (
         <>
           <div className="sidebar-divider" />
-          <nav aria-label="App navigation">
+          <div className="sidebar-nav-group" role="group" aria-label="App navigation">
             {pluginNavItems.map((item) => {
               const isExternal = typeof item.url === 'string' && /^https?:\/\//i.test(item.url)
               const href = item.url || item.target || '#'
@@ -403,7 +403,7 @@ export function Sidebar({ collapsed, onCreateProject, projectRefreshKey, hasProj
                 </NavLink>
               )
             })}
-          </nav>
+          </div>
         </>
       )}
 

@@ -1,8 +1,8 @@
 /* JL-135 — TipTap ADF-style editor */
 .tte-container {
-  border: 1px solid var(--border-color, #dfe1e6);
+  border: 1px solid var(--border, #dfe1e6);
   border-radius: 6px;
-  background: var(--bg-input, #fff);
+  background: var(--jira-control-bg, #fff);
   overflow: hidden;
 }
 
@@ -12,8 +12,8 @@
   align-items: center;
   gap: 2px;
   padding: 4px 6px;
-  border-bottom: 1px solid var(--border-color, #dfe1e6);
-  background: var(--bg-subtle, #f4f5f7);
+  border-bottom: 1px solid var(--border, #dfe1e6);
+  background: var(--surface-sunken, #f4f5f7);
 }
 
 .tte-btn {
@@ -105,8 +105,8 @@
   min-width: 220px;
   max-height: 260px;
   overflow-y: auto;
-  background: var(--bg-elevated, #fff);
-  border: 1px solid var(--border-color, #dfe1e6);
+  background: var(--jira-menu-bg, #fff);
+  border: 1px solid var(--border, #dfe1e6);
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(9, 30, 66, 0.2);
   padding: 4px;

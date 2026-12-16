@@ -25,6 +25,10 @@ import { avatarStyle } from '../../utils/avatarColour'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { ProjectAvatar } from '../../components/common/ProjectAvatar'
 import { ProjectLogoField } from '../../components/projects/ProjectLogoField'
+import { ProjectFieldsSection } from './ProjectFieldsSection'
+import { ProjectPermissionsSection } from './ProjectPermissionsSection'
+import { ProjectScreensSection } from './ProjectScreensSection'
+import { ProjectFieldConfigSection } from './ProjectFieldConfigSection'
 
 const SECTIONS = { DETAILS: 'details', ACCESS: 'access', FIELDS: 'fields', PERMISSIONS: 'permissions', SCREENS: 'screens', FIELD_CONFIG: 'fieldconfig' }
 const STATUS_CATEGORIES = ['todo', 'inprogress', 'done']
@@ -1048,533 +1052,78 @@ export function ProjectSettingsPage() {
         )}
 
         {activeSection === SECTIONS.FIELDS && isAdmin && (
-          <>
-            <h1>Statuses &amp; Priorities</h1>
-            <p className="muted">
-              Customize the priorities and statuses used by this project. Global defaults apply
-              until you add project-specific values.
-            </p>
-
-            {fieldsError && <p className="banner error">{fieldsError}</p>}
-
-            <article className="panel">
-              <h3>Priorities</h3>
-              <table className="table" style={{ marginTop: 12 }}>
-                <thead>
-                  <tr>
-                    <th style={{ width: 60 }}>Color</th>
-                    <th>Name</th>
-                    <th>Scope</th>
-                    <th style={{ width: 80 }} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {priorities.length > 0 ? priorities.map((p) => (
-                    <tr key={p.id}>
-                      <td><span className="ps-color-swatch" style={{ background: p.color }} /></td>
-                      <td><strong>{p.name}</strong></td>
-                      <td><span className="pill">{isGlobal(p) ? 'Global default' : 'Project'}</span></td>
-                      <td>
-                        {!isGlobal(p) && (
-                          <button
-                            className="btn btn-ghost btn-sm ps-remove-btn"
-                            type="button"
-                            onClick={() => handleDeletePriority(p.id)}
-                            disabled={fieldsBusy}
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )) : (
-                    <tr><td colSpan="4" className="muted">No priorities configured.</td></tr>
-                  )}
-                </tbody>
-              </table>
-              <div className="ps-add-member-row" style={{ marginTop: 12 }}>
-                <input
-                  type="color"
-                  value={newPriority.color}
-                  onChange={(e) => setNewPriority((c) => ({ ...c, color: e.target.value }))}
-                  disabled={fieldsBusy}
-                  style={{ width: 44, padding: 2 }}
-                />
-                <input
-                  placeholder="New priority name"
-                  value={newPriority.name}
-                  onChange={(e) => setNewPriority((c) => ({ ...c, name: e.target.value }))}
-                  disabled={fieldsBusy}
-                />
-                <button
-                  className="btn btn-primary"
-                  type="button"
-                  onClick={handleAddPriority}
-                  disabled={!newPriority.name.trim() || fieldsBusy}
-                >
-                  Add
-                </button>
-              </div>
-            </article>
-
-            <article className="panel" style={{ marginTop: 16 }}>
-              <h3>Statuses</h3>
-              <table className="table" style={{ marginTop: 12 }}>
-                <thead>
-                  <tr>
-                    <th style={{ width: 60 }}>Color</th>
-                    <th>Name</th>
-                    <th>Category</th>
-                    <th>Scope</th>
-                    <th style={{ width: 80 }} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {statuses.length > 0 ? statuses.map((s) => (
-                    <tr key={s.id}>
-                      <td><span className="ps-color-swatch" style={{ background: s.color }} /></td>
-                      <td><strong>{s.name}</strong></td>
-                      <td><span className="pill">{s.category}</span></td>
-                      <td><span className="pill">{isGlobal(s) ? 'Global default' : 'Project'}</span></td>
-                      <td>
-                        {!isGlobal(s) && (
-                          <button
-                            className="btn btn-ghost btn-sm ps-remove-btn"
-                            type="button"
-                            onClick={() => handleDeleteStatus(s.id)}
-                            disabled={fieldsBusy}
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )) : (
-                    <tr><td colSpan="5" className="muted">No statuses configured.</td></tr>
-                  )}
-                </tbody>
-              </table>
-              <div className="ps-add-member-row" style={{ marginTop: 12 }}>
-                <input
-                  type="color"
-                  value={newStatus.color}
-                  onChange={(e) => setNewStatus((c) => ({ ...c, color: e.target.value }))}
-                  disabled={fieldsBusy}
-                  style={{ width: 44, padding: 2 }}
-                />
-                <input
-                  placeholder="New status name"
-                  value={newStatus.name}
-                  onChange={(e) => setNewStatus((c) => ({ ...c, name: e.target.value }))}
-                  disabled={fieldsBusy}
-                />
-                <select
-                  value={newStatus.category}
-                  onChange={(e) => setNewStatus((c) => ({ ...c, category: e.target.value }))}
-                  disabled={fieldsBusy}
-                  className="ps-role-select"
-                >
-                  {STATUS_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-                <button
-                  className="btn btn-primary"
-                  type="button"
-                  onClick={handleAddStatus}
-                  disabled={!newStatus.name.trim() || fieldsBusy}
-                >
-                  Add
-                </button>
-              </div>
-            </article>
-
-            <article className="panel" style={{ marginTop: 16 }}>
-              <h3>Components</h3>
-              <p className="muted" style={{ marginTop: 4 }}>
-                First-class components for this project. Assign them to issues from the issue detail page.
-              </p>
-              <table className="table" style={{ marginTop: 12 }}>
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Description</th>
-                    <th>Lead</th>
-                    <th style={{ width: 80 }}>Issues</th>
-                    <th style={{ width: 80 }} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {components.length > 0 ? components.map((c) => (
-                    editingComponent?.id === c.id ? (
-                      <tr key={c.id}>
-                        <td>
-                          <input
-                            aria-label={`Name for ${c.name}`}
-                            value={editingComponent.name}
-                            onChange={(e) => setEditingComponent((ec) => ({ ...ec, name: e.target.value }))}
-                            disabled={fieldsBusy}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            aria-label={`Description for ${c.name}`}
-                            value={editingComponent.description}
-                            onChange={(e) => setEditingComponent((ec) => ({ ...ec, description: e.target.value }))}
-                            disabled={fieldsBusy}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            aria-label={`Lead for ${c.name}`}
-                            value={editingComponent.lead}
-                            onChange={(e) => setEditingComponent((ec) => ({ ...ec, lead: e.target.value }))}
-                            disabled={fieldsBusy}
-                          />
-                        </td>
-                        <td><span className="pill">{c.issueCount}</span></td>
-                        <td>
-                          <button
-                            className="btn btn-primary btn-sm"
-                            type="button"
-                            onClick={handleUpdateComponent}
-                            disabled={!editingComponent.name.trim() || fieldsBusy}
-                          >
-                            Save
-                          </button>
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            type="button"
-                            onClick={() => setEditingComponent(null)}
-                            disabled={fieldsBusy}
-                          >
-                            Cancel
-                          </button>
-                        </td>
-                      </tr>
-                    ) : (
-                    <tr key={c.id}>
-                      <td><strong>{c.name}</strong></td>
-                      <td className="muted">{c.description || '—'}</td>
-                      <td className="muted">{c.lead || '—'}</td>
-                      <td><span className="pill">{c.issueCount}</span></td>
-                      <td>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          type="button"
-                          onClick={() => startEditComponent(c)}
-                          disabled={fieldsBusy}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="btn btn-ghost btn-sm ps-remove-btn"
-                          type="button"
-                          onClick={() => handleDeleteComponent(c.id)}
-                          disabled={fieldsBusy}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                    )
-                  )) : (
-                    <tr><td colSpan="5" className="muted">No components configured.</td></tr>
-                  )}
-                </tbody>
-              </table>
-              <div className="ps-add-member-row" style={{ marginTop: 12 }}>
-                <input
-                  placeholder="New component name"
-                  value={newComponent.name}
-                  onChange={(e) => setNewComponent((c) => ({ ...c, name: e.target.value }))}
-                  disabled={fieldsBusy}
-                />
-                <input
-                  placeholder="Description (optional)"
-                  value={newComponent.description}
-                  onChange={(e) => setNewComponent((c) => ({ ...c, description: e.target.value }))}
-                  disabled={fieldsBusy}
-                />
-                <input
-                  placeholder="Lead (optional)"
-                  value={newComponent.lead}
-                  onChange={(e) => setNewComponent((c) => ({ ...c, lead: e.target.value }))}
-                  disabled={fieldsBusy}
-                />
-                <button
-                  className="btn btn-primary"
-                  type="button"
-                  onClick={handleAddComponent}
-                  disabled={!newComponent.name.trim() || fieldsBusy}
-                >
-                  Add
-                </button>
-              </div>
-            </article>
-          </>
+          <ProjectFieldsSection
+            fieldsError={fieldsError}
+            fieldsBusy={fieldsBusy}
+            priorities={priorities}
+            statuses={statuses}
+            components={components}
+            isGlobal={isGlobal}
+            newPriority={newPriority}
+            setNewPriority={setNewPriority}
+            handleAddPriority={handleAddPriority}
+            handleDeletePriority={handleDeletePriority}
+            newStatus={newStatus}
+            setNewStatus={setNewStatus}
+            statusCategories={STATUS_CATEGORIES}
+            handleAddStatus={handleAddStatus}
+            handleDeleteStatus={handleDeleteStatus}
+            editingComponent={editingComponent}
+            setEditingComponent={setEditingComponent}
+            startEditComponent={startEditComponent}
+            handleUpdateComponent={handleUpdateComponent}
+            handleDeleteComponent={handleDeleteComponent}
+            newComponent={newComponent}
+            setNewComponent={setNewComponent}
+            handleAddComponent={handleAddComponent}
+          />
         )}
 
         {activeSection === SECTIONS.PERMISSIONS && isAdmin && (
-          <>
-            <h1>Permissions</h1>
-            <p className="muted">
-              Assign a permission scheme to control which roles hold each capability.
-              Projects use the default scheme until you assign a custom one.
-            </p>
-
-            {permsError && <p className="banner error">{permsError}</p>}
-
-            <article className="panel">
-              <h3>Assigned Scheme</h3>
-              <p className="muted">
-                {effective?.fallback
-                  ? `Using the default scheme (${effective?.schemeName || 'Default'}).`
-                  : `Using ${effective?.schemeName || 'a custom scheme'}.`}
-              </p>
-              <div className="ps-add-member-row">
-                <select
-                  value={assignedSchemeId}
-                  onChange={(e) => handleAssignScheme(e.target.value)}
-                  disabled={permsBusy}
-                >
-                  <option value="">Default scheme</option>
-                  {schemes.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}{s.is_default ? ' (default)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="ps-add-member-row" style={{ marginTop: 12 }}>
-                <input
-                  placeholder="New scheme name"
-                  value={newSchemeName}
-                  onChange={(e) => setNewSchemeName(e.target.value)}
-                  disabled={permsBusy}
-                />
-                <button
-                  className="btn btn-primary"
-                  type="button"
-                  onClick={handleCreateScheme}
-                  disabled={!newSchemeName.trim() || permsBusy}
-                >
-                  Create scheme
-                </button>
-              </div>
-            </article>
-
-            {viewScheme && (
-              <article className="panel" style={{ marginTop: 16 }}>
-                <h3>Grants — {viewScheme.name}</h3>
-                <p className="muted">
-                  A checked box grants the capability to that role and every higher role.
-                  {viewScheme.is_default ? ' This is the default scheme.' : ''}
-                </p>
-                <table className="table" style={{ marginTop: 12 }}>
-                  <thead>
-                    <tr>
-                      <th>Capability</th>
-                      {SCHEME_ROLES.map((role) => (
-                        <th key={role} style={{ textAlign: 'center', width: 90 }}>{role}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {PERMISSION_KEYS.map((key) => (
-                      <tr key={key}>
-                        <td><strong>{key}</strong></td>
-                        {SCHEME_ROLES.map((role) => (
-                          <td key={role} style={{ textAlign: 'center' }}>
-                            <input
-                              type="checkbox"
-                              checked={hasGrant(key, role)}
-                              onChange={() => handleToggleGrant(key, role, hasGrant(key, role))}
-                              disabled={permsBusy}
-                              aria-label={`${key} for ${role}`}
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </article>
-            )}
-          </>
+          <ProjectPermissionsSection
+            permsError={permsError}
+            permsBusy={permsBusy}
+            effective={effective}
+            assignedSchemeId={assignedSchemeId}
+            schemes={schemes}
+            newSchemeName={newSchemeName}
+            setNewSchemeName={setNewSchemeName}
+            handleAssignScheme={handleAssignScheme}
+            handleCreateScheme={handleCreateScheme}
+            viewScheme={viewScheme}
+            schemeRoles={SCHEME_ROLES}
+            permissionKeys={PERMISSION_KEYS}
+            hasGrant={hasGrant}
+            handleToggleGrant={handleToggleGrant}
+          />
         )}
 
         {activeSection === SECTIONS.SCREENS && isAdmin && (
-          <>
-            <h1>Screens</h1>
-            <p className="muted">
-              Choose which fields appear on the create and edit screens for each issue type.
-              Until you save a layout, every field is shown (the default).
-            </p>
-
-            {screensError && <p className="banner error">{screensError}</p>}
-            {screensMsg && <p className="banner">{screensMsg}</p>}
-
-            <article className="panel">
-              <div className="ps-add-member-row">
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  Issue type
-                  <select
-                    value={screenIssueType}
-                    onChange={(e) => setScreenIssueType(e.target.value)}
-                    disabled={screensBusy}
-                  >
-                    {ISSUE_TYPES.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </label>
-                <span className="pill">{screenConfigured ? 'Custom layout' : 'Default (all fields)'}</span>
-              </div>
-
-              <table className="table" style={{ marginTop: 12 }}>
-                <thead>
-                  <tr>
-                    <th>Field</th>
-                    <th style={{ textAlign: 'center', width: 100 }}>On create</th>
-                    <th style={{ textAlign: 'center', width: 100 }}>On edit</th>
-                    <th style={{ width: 90 }}>Order</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {screenFields.length > 0 ? screenFields.map((f, i) => (
-                    <tr key={f.fieldKey}>
-                      <td>
-                        <strong>{fieldLabel(f.fieldKey)}</strong>
-                        {f.fieldKey.startsWith('custom:') && <span className="pill" style={{ marginLeft: 8 }}>custom</span>}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(f.showOnCreate)}
-                          onChange={() => toggleScreenField(i, 'showOnCreate')}
-                          disabled={screensBusy}
-                          aria-label={`${fieldLabel(f.fieldKey)} on create`}
-                        />
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(f.showOnEdit)}
-                          onChange={() => toggleScreenField(i, 'showOnEdit')}
-                          disabled={screensBusy}
-                          aria-label={`${fieldLabel(f.fieldKey)} on edit`}
-                        />
-                      </td>
-                      <td>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          type="button"
-                          onClick={() => moveScreenField(i, -1)}
-                          disabled={screensBusy || i === 0}
-                          aria-label="Move up"
-                        >↑</button>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          type="button"
-                          onClick={() => moveScreenField(i, 1)}
-                          disabled={screensBusy || i === screenFields.length - 1}
-                          aria-label="Move down"
-                        >↓</button>
-                      </td>
-                    </tr>
-                  )) : (
-                    <tr><td colSpan="4" className="muted">No fields available.</td></tr>
-                  )}
-                </tbody>
-              </table>
-
-              <div className="ps-actions">
-                <button
-                  className="btn btn-primary"
-                  type="button"
-                  onClick={handleSaveScreen}
-                  disabled={screensBusy || screenFields.length === 0}
-                >
-                  {screensBusy ? 'Saving...' : 'Save screen layout'}
-                </button>
-              </div>
-            </article>
-          </>
+          <ProjectScreensSection
+            screensError={screensError}
+            screensMsg={screensMsg}
+            screensBusy={screensBusy}
+            screenIssueType={screenIssueType}
+            setScreenIssueType={setScreenIssueType}
+            issueTypes={ISSUE_TYPES}
+            screenConfigured={screenConfigured}
+            screenFields={screenFields}
+            fieldLabel={fieldLabel}
+            toggleScreenField={toggleScreenField}
+            moveScreenField={moveScreenField}
+            handleSaveScreen={handleSaveScreen}
+          />
         )}
 
         {activeSection === SECTIONS.FIELD_CONFIG && isAdmin && (
-          <>
-            <h1>Field configuration</h1>
-            <p className="muted">
-              Mark fields as required or hidden, or give them a default value. Required fields are
-              enforced when an issue is created. Fields left untouched keep their standard behavior.
-            </p>
-
-            {fieldCfgBanner.message && (
-              <p className={`banner${fieldCfgBanner.type === 'error' ? ' error' : ''}`}>{fieldCfgBanner.message}</p>
-            )}
-
-            <article className="panel">
-              <table className="table" style={{ marginTop: 4 }}>
-                <thead>
-                  <tr>
-                    <th>Field</th>
-                    <th style={{ textAlign: 'center', width: 90 }}>Required</th>
-                    <th style={{ textAlign: 'center', width: 90 }}>Hidden</th>
-                    <th style={{ width: 220 }}>Default value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {CONFIGURABLE_FIELDS.map(({ key, label }) => {
-                    const cfg = fieldCfg[key] || {}
-                    return (
-                      <tr key={key}>
-                        <td><strong>{label}</strong></td>
-                        <td style={{ textAlign: 'center' }}>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(cfg.isRequired)}
-                            onChange={(e) => setFieldCfgProp(key, 'isRequired', e.target.checked)}
-                            disabled={fieldCfgBusy}
-                            aria-label={`${label} required`}
-                          />
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(cfg.isHidden)}
-                            onChange={(e) => setFieldCfgProp(key, 'isHidden', e.target.checked)}
-                            disabled={fieldCfgBusy}
-                            aria-label={`${label} hidden`}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            value={cfg.defaultValue ?? ''}
-                            onChange={(e) => setFieldCfgProp(key, 'defaultValue', e.target.value)}
-                            placeholder="—"
-                            disabled={fieldCfgBusy}
-                            style={{ width: '100%' }}
-                          />
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-              <div className="ps-actions" style={{ marginTop: 16 }}>
-                <button
-                  className="btn btn-primary"
-                  type="button"
-                  onClick={handleSaveFieldCfg}
-                  disabled={fieldCfgBusy}
-                >
-                  {fieldCfgBusy ? 'Saving...' : 'Save field configuration'}
-                </button>
-              </div>
-            </article>
-          </>
+          <ProjectFieldConfigSection
+            fieldCfgBanner={fieldCfgBanner}
+            fieldCfgBusy={fieldCfgBusy}
+            configurableFields={CONFIGURABLE_FIELDS}
+            fieldCfg={fieldCfg}
+            setFieldCfgProp={setFieldCfgProp}
+            handleSaveFieldCfg={handleSaveFieldCfg}
+          />
         )}
       </div>
       {confirmDialog}
