@@ -66,6 +66,20 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searching, setSearching] = useState(false)
   const searchWrapRef = useRef(null)
+  const searchInputRef = useRef(null)
+
+  // JL-503: Ctrl+K / Cmd+K focuses global search & opens the quick-jump palette
+  useEffect(() => {
+    function handleCommandShortcut(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', handleCommandShortcut)
+    return () => window.removeEventListener('keydown', handleCommandShortcut)
+  }, [])
 
   // JL-163 — recently viewed issues, shown when the search box is focused and empty
   const { recentIssues } = useRecentIssues()
@@ -144,13 +158,7 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
     window.location.reload()
   }, [])
 
-  const [now, setNow] = useState(new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  const liveDate = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
-  const liveTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  // JL-503: removed the 1-second ticking clock so the header no longer re-renders every second.
 
   return (
     <header className="topbar">
@@ -223,18 +231,29 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
           }}
         >
           <input
+            ref={searchInputRef}
             className="search"
-            placeholder={product?.searchPlaceholder || 'Search'}
+            role="combobox"
+            aria-expanded={searchOpen}
+            aria-controls="topbar-search-listbox"
+            aria-autocomplete="list"
+            placeholder={product?.searchPlaceholder || 'Search (⌘K)'}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onFocus={() => { if (searchResults.length || recentIssues.length) setSearchOpen(true) }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setSearchOpen(false)
+                e.currentTarget.blur()
+              }
+            }}
             aria-label={product?.searchLabel || 'Search'}
           />
           {searching && <CircularProgress size={16} className="topbar-search-spinner" />}
           {/* Recently viewed ISSUES — a Jira affordance. The wiki has its own
               Recent list in its sidebar and must not offer issues here. */}
           {!isPageSearch && searchOpen && !searchTerm.trim() && recentIssues.length > 0 && (
-            <div className="topbar-search-results" role="listbox" aria-label="Recently viewed issues">
+            <div id="topbar-search-listbox" className="topbar-search-results" role="listbox" aria-label="Recently viewed issues">
               <div className="topbar-search-section-label">Recent</div>
               {recentIssues.map((issue) => (
                 <button
@@ -252,7 +271,7 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
             </div>
           )}
           {searchOpen && searchTerm.trim() && (
-            <div className="topbar-search-results" role="listbox">
+            <div id="topbar-search-listbox" className="topbar-search-results" role="listbox">
               {searchResults.length === 0 && !searching && (
                 <div className="topbar-search-empty">
                   {isPageSearch ? 'No matching pages' : 'No matching issues'}
@@ -348,10 +367,6 @@ export function Topbar({ onCreate, hasProjects, collapsed, onToggleSidebar }) {
         >
           <HeaderPanelIcon name={theme === 'dark' ? 'sun' : 'theme'} />
         </button>
-        <div className="topbar-live-clock">
-          <span className="topbar-clock-time">{liveTime}</span>
-          <span className="topbar-clock-date">{liveDate}</span>
-        </div>
         <div
           className="topbar-user-wrap"
           onBlur={(event) => {
