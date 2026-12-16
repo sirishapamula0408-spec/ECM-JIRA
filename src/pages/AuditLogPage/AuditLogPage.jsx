@@ -8,6 +8,7 @@ import GppMaybeIcon from '@mui/icons-material/GppMaybe'
 import DownloadIcon from '@mui/icons-material/Download'
 import { usePermissions } from '../../hooks/usePermissions'
 import { EmptyState } from '../../components/common/EmptyState'
+import { FormField } from '../../components/common/FormField'
 import { RelativeTime } from '../../components/common/RelativeTime'
 import { fetchAuditLog, verifyAuditLog, downloadAuditExport } from '../../api/auditLogApi'
 import './AuditLogPage.css'
@@ -146,19 +147,27 @@ export function AuditLogPage() {
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
 
       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center" useFlexGap>
-          <TextField size="small" label="Actor" value={filters.actor}
-            onChange={(e) => setFilters((f) => ({ ...f, actor: e.target.value }))} />
-          <TextField size="small" label="Action" value={filters.action}
-            onChange={(e) => setFilters((f) => ({ ...f, action: e.target.value }))} />
+        <Stack direction="row" spacing={1.5} flexWrap="wrap" alignItems="flex-end" useFlexGap>
+          <FormField id="audit-filter-actor" label="Actor">
+            <TextField id="audit-filter-actor" size="small" placeholder="Filter by actor" value={filters.actor}
+              onChange={(e) => setFilters((f) => ({ ...f, actor: e.target.value }))} />
+          </FormField>
+          <FormField id="audit-filter-action" label="Action">
+            <TextField id="audit-filter-action" size="small" placeholder="Filter by action" value={filters.action}
+              onChange={(e) => setFilters((f) => ({ ...f, action: e.target.value }))} />
+          </FormField>
           {/* JL-402: date-only. Filtering an audit log to the minute is noise.
               The server widens a date-only `To` to the end of that day — see
               buildFilters() — so From == To returns that day's entries rather
               than nothing. */}
-          <TextField size="small" label="From" type="date" InputLabelProps={{ shrink: true }}
-            value={filters.dateFrom} onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))} />
-          <TextField size="small" label="To" type="date" InputLabelProps={{ shrink: true }}
-            value={filters.dateTo} onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))} />
+          <FormField id="audit-filter-from" label="From">
+            <TextField id="audit-filter-from" size="small" type="date"
+              value={filters.dateFrom} onChange={(e) => setFilters((f) => ({ ...f, dateFrom: e.target.value }))} />
+          </FormField>
+          <FormField id="audit-filter-to" label="To">
+            <TextField id="audit-filter-to" size="small" type="date"
+              value={filters.dateTo} onChange={(e) => setFilters((f) => ({ ...f, dateTo: e.target.value }))} />
+          </FormField>
           <Button variant="text" onClick={() => setFilters(EMPTY_FILTERS)}>Clear</Button>
         </Stack>
       </Paper>

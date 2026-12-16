@@ -1,0 +1,32 @@
+/* JL-497: shared stacked FormField so filter labels never overlap input borders */
+.ui-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ui-form-field__label {
+  display: block;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary, #5e6c84);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.ui-form-field__control {
+  display: flex;
+  align-items: center;
+}
+
+.ui-form-field__hint {
+  font-size: var(--font-size-sm);
+  color: var(--text-subtle, #6b778c);
+}
+
+.ui-form-field__error {
+  font-size: var(--font-size-sm);
+  color: var(--jira-danger, #de350b);
+}
