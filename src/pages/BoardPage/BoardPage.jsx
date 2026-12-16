@@ -10,6 +10,7 @@ import { DueDateBadge } from '../../components/issues/DueDateBadge'
 import { ImpedimentFlagIndicator } from '../../components/issues/ImpedimentFlag'
 import { CopyButton } from '../../components/common/CopyButton'
 import { StatusLozenge } from '../../components/common/StatusLozenge'
+import { PriorityBadge } from '../../components/common/PriorityBadge'
 import { IssueTypeIcon } from '../../components/icons/IssueTypeIcon'
 import { avatarStyle } from '../../utils/avatarColour'
 import { defaultCategoryForStatus, isCancelStatus, orderStatusesForBoard } from '../../utils/statusCategory'
@@ -96,13 +97,7 @@ function columnWipLimit(statuses, wipLimits) {
 // the rest of the app already uses — priority dot, assignee avatar and estimate
 // — so a column can be scanned for ownership and risk without opening a card.
 
-// The shared `.priority-mark priority-*` dot from styles/shared.css, exactly as
-// the backlog row (IssueRow) and the active-sprint card render it, so the three
-// screens agree. An issue with no priority is treated as Medium, matching
-// ActiveSprintPage.
-function priorityMarkClass(priority) {
-  return `priority-mark priority-${String(priority || 'Medium').toLowerCase()}`
-}
+// JL-500: priority indicator rendered by shared PriorityBadge (non-color SVG + aria-label).
 
 // Two-letter initials, as the backlog row's avatar uses.
 function assigneeInitials(assignee) {
@@ -824,12 +819,7 @@ export function BoardPage() {
                               readOnly={!canEditIssue}
                               onChange={(next) => handleMove(issue.id, next, issue.sprintId ?? null)}
                             />
-                            <span
-                              className={priorityMarkClass(issue.priority)}
-                              role="img"
-                              aria-label={`Priority: ${issue.priority || 'Medium'}`}
-                              title={issue.priority || 'Medium'}
-                            />
+                            <PriorityBadge priority={issue.priority} />
                             {points !== null && (
                               <span
                                 className="kanban-card-points"

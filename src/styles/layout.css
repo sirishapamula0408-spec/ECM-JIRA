@@ -362,7 +362,24 @@
 
   /* Clear the fixed MobileBottomNav (56px + safe area) */
   .content {
-    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* JL-501: keep mobile topbar on a single row and prevent button label wrap */
+  .topbar {
+    flex-wrap: nowrap;
+    min-height: 56px;
+    padding: 0 8px;
+  }
+
+  .top-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .create-btn,
+  .plus-create-content {
+    white-space: nowrap;
   }
 
   /* Board columns scroll horizontally instead of squashing */

@@ -125,7 +125,7 @@ describe('JL-298 Topbar actions', () => {
     openUserMenu()
     // Options are not rendered until the Theme item is triggered.
     expect(screen.queryByRole('menuitemradio', { name: /light/i })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /^theme/i }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^theme/i }))
     expect(screen.getByRole('menuitemradio', { name: /light/i })).toBeInTheDocument()
     expect(screen.getByRole('menuitemradio', { name: /dark/i })).toBeInTheDocument()
   })

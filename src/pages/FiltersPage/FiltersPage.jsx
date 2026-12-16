@@ -560,7 +560,7 @@ export function FiltersPage() {
       {view === 'list' && (
         <article className="panel filters-list-panel">
           {!loading && filters.length > 0 && (
-            <div className="filters-group-tabs">
+            <div className="filters-group-tabs" role="tablist" aria-label="Filter views">
               {[
                 { key: 'all', label: 'All' },
                 { key: 'mine', label: 'Owned by me' },
@@ -569,6 +569,8 @@ export function FiltersPage() {
               ].map((tab) => (
                 <button
                   key={tab.key}
+                  role="tab"
+                  aria-selected={listFilter === tab.key}
                   className={`filters-mode-btn ${listFilter === tab.key ? 'filters-mode-btn--active' : ''}`}
                   type="button"
                   onClick={() => setListFilter(tab.key)}

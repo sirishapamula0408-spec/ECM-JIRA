@@ -15,6 +15,7 @@ import { avatarStyle } from '../../utils/avatarColour'
 import { sprintsForProject } from '../../utils/sprints'
 import { canCreateInProject } from '../../hooks/usePermissions'
 import { useBackdropClose } from '../../hooks/useBackdropClose'
+import { useModalDialog } from '../../hooks/useModalDialog'
 
 const TYPE_META = {
   Epic:       { icon: '\u{1F3F0}', label: 'Epic' },
@@ -229,16 +230,22 @@ export function CreateIssueModal({ onClose }) {
   }
 
   const backdrop = useBackdropClose(onClose)
+  const { dialogRef, handleDialogKeyDown } = useModalDialog(onClose)
   return (
     <div className="overlay" role="presentation" {...backdrop}>
       <form
         className="create-issue-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-issue-title"
+        ref={dialogRef}
+        onKeyDown={handleDialogKeyDown}
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
       >
         {/* Header */}
         <div className="create-issue-header">
-          <h2>Create issue</h2>
+          <h2 id="create-issue-title">Create issue</h2>
           <button
             type="button"
             className="create-issue-close"
@@ -261,8 +268,9 @@ export function CreateIssueModal({ onClose }) {
 
           {/* Project */}
           <div className="create-issue-field">
-            <label>Project <span className="create-issue-required">*</span></label>
+            <label htmlFor="create-issue-project">Project <span className="create-issue-required">*</span></label>
             <select
+              id="create-issue-project"
               value={form.projectId}
               onChange={(e) => update('projectId', Number(e.target.value))}
             >
@@ -274,8 +282,8 @@ export function CreateIssueModal({ onClose }) {
 
           {/* Issue Type toggle */}
           <div className="create-issue-field">
-            <label>Issue Type</label>
-            <div className="create-issue-type-selector">
+            <span className="create-issue-label-text" id="create-issue-type-label">Issue Type</span>
+            <div className="create-issue-type-selector" role="group" aria-labelledby="create-issue-type-label">
               {allowedTypes.map((type) => {
                 const meta = TYPE_META[type] || { icon: '\u{1F4CC}', label: type }
                 const isActive = form.issueType === type
@@ -284,10 +292,11 @@ export function CreateIssueModal({ onClose }) {
                     key={type}
                     type="button"
                     data-type={type}
+                    aria-pressed={isActive}
                     className={`create-issue-type-btn${isActive ? ' create-issue-type-btn--active' : ''}`}
                     onClick={() => update('issueType', type)}
                   >
-                    <span className="create-issue-type-icon">{meta.icon}</span>
+                    <span className="create-issue-type-icon" aria-hidden="true">{meta.icon}</span>
                     {meta.label}
                   </button>
                 )
@@ -297,8 +306,9 @@ export function CreateIssueModal({ onClose }) {
 
           {/* Status */}
           <div className="create-issue-field">
-            <label>Status</label>
+            <label htmlFor="create-issue-status">Status</label>
             <select
+              id="create-issue-status"
               value={form.status}
               onChange={(e) => update('status', e.target.value)}
             >
@@ -312,10 +322,11 @@ export function CreateIssueModal({ onClose }) {
 
           {/* Summary */}
           <div className="create-issue-field">
-            <label>
+            <label htmlFor="create-issue-summary">
               Summary <span className="create-issue-required">*</span>
             </label>
             <input
+              id="create-issue-summary"
               required
               placeholder="What needs to be done?"
               value={form.title}
@@ -342,8 +353,9 @@ export function CreateIssueModal({ onClose }) {
           {/* Assignee + Reporter */}
           <div className="create-issue-row">
             <div className="create-issue-field">
-              <label>Assignee</label>
+              <label htmlFor="create-issue-assignee">Assignee</label>
               <select
+                id="create-issue-assignee"
                 value={form.assignee}
                 onChange={(e) => update('assignee', e.target.value)}
               >
@@ -372,8 +384,9 @@ export function CreateIssueModal({ onClose }) {
           {/* Priority + Sprint */}
           <div className="create-issue-row">
             <div className="create-issue-field">
-              <label>Priority</label>
+              <label htmlFor="create-issue-priority">Priority</label>
               <select
+                id="create-issue-priority"
                 value={form.priority}
                 onChange={(e) => update('priority', e.target.value)}
               >
@@ -384,8 +397,9 @@ export function CreateIssueModal({ onClose }) {
             </div>
 
             <div className="create-issue-field">
-              <label>Sprint</label>
+              <label htmlFor="create-issue-sprint">Sprint</label>
               <select
+                id="create-issue-sprint"
                 value={form.sprintId ?? ''}
                 disabled={form.status === 'Backlog'}
                 onChange={(e) => {
@@ -405,16 +419,18 @@ export function CreateIssueModal({ onClose }) {
           {/* JL-77: Start + Due date */}
           <div className="create-issue-row">
             <div className="create-issue-field">
-              <label>Start date</label>
+              <label htmlFor="create-issue-start-date">Start date</label>
               <input
+                id="create-issue-start-date"
                 type="date"
                 value={form.startDate}
                 onChange={(e) => update('startDate', e.target.value)}
               />
             </div>
             <div className="create-issue-field">
-              <label>Due date</label>
+              <label htmlFor="create-issue-due-date">Due date</label>
               <input
+                id="create-issue-due-date"
                 type="date"
                 value={form.dueDate}
                 onChange={(e) => update('dueDate', e.target.value)}
@@ -424,16 +440,18 @@ export function CreateIssueModal({ onClose }) {
 
           {/* JL-77: Components + Environment */}
           <div className="create-issue-field">
-            <label>Components</label>
+            <label htmlFor="create-issue-components">Components</label>
             <input
+              id="create-issue-components"
               placeholder="Comma-separated, e.g. API, UI"
               value={form.components}
               onChange={(e) => update('components', e.target.value)}
             />
           </div>
           <div className="create-issue-field">
-            <label>Environment</label>
+            <label htmlFor="create-issue-environment">Environment</label>
             <input
+              id="create-issue-environment"
               placeholder="e.g. Production, Chrome 120"
               value={form.environment}
               onChange={(e) => update('environment', e.target.value)}
@@ -443,8 +461,9 @@ export function CreateIssueModal({ onClose }) {
           {/* Story Points (optional) */}
           <div className="create-issue-row">
             <div className="create-issue-field">
-              <label>Story Points</label>
+              <label htmlFor="create-issue-story-points">Story Points</label>
               <input
+                id="create-issue-story-points"
                 type="number"
                 min="0"
                 step="1"

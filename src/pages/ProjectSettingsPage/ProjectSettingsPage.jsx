@@ -665,6 +665,7 @@ export function ProjectSettingsPage() {
           <button
             className={`ps-nav-link${activeSection === SECTIONS.DETAILS ? ' active' : ''}`}
             type="button"
+            aria-current={activeSection === SECTIONS.DETAILS ? 'page' : undefined}
             onClick={() => setActiveSection(SECTIONS.DETAILS)}
           >
             <span className="ps-nav-icon" aria-hidden="true">
@@ -683,6 +684,7 @@ export function ProjectSettingsPage() {
             <button
               className={`ps-nav-link${activeSection === SECTIONS.ACCESS ? ' active' : ''}`}
               type="button"
+              aria-current={activeSection === SECTIONS.ACCESS ? 'page' : undefined}
               onClick={() => setActiveSection(SECTIONS.ACCESS)}
             >
               <span className="ps-nav-icon" aria-hidden="true">
@@ -704,6 +706,7 @@ export function ProjectSettingsPage() {
               <button
                 className={`ps-nav-link${activeSection === SECTIONS.FIELDS ? ' active' : ''}`}
                 type="button"
+                aria-current={activeSection === SECTIONS.FIELDS ? 'page' : undefined}
                 onClick={() => setActiveSection(SECTIONS.FIELDS)}
               >
                 <span className="ps-nav-icon" aria-hidden="true">
@@ -725,6 +728,7 @@ export function ProjectSettingsPage() {
               <button
                 className={`ps-nav-link${activeSection === SECTIONS.PERMISSIONS ? ' active' : ''}`}
                 type="button"
+                aria-current={activeSection === SECTIONS.PERMISSIONS ? 'page' : undefined}
                 onClick={() => setActiveSection(SECTIONS.PERMISSIONS)}
               >
                 <span className="ps-nav-icon" aria-hidden="true">
@@ -739,6 +743,7 @@ export function ProjectSettingsPage() {
               <button
                 className={`ps-nav-link${activeSection === SECTIONS.SCREENS ? ' active' : ''}`}
                 type="button"
+                aria-current={activeSection === SECTIONS.SCREENS ? 'page' : undefined}
                 onClick={() => setActiveSection(SECTIONS.SCREENS)}
               >
                 <span className="ps-nav-icon" aria-hidden="true">
@@ -754,6 +759,7 @@ export function ProjectSettingsPage() {
               <button
                 className={`ps-nav-link${activeSection === SECTIONS.FIELD_CONFIG ? ' active' : ''}`}
                 type="button"
+                aria-current={activeSection === SECTIONS.FIELD_CONFIG ? 'page' : undefined}
                 onClick={() => setActiveSection(SECTIONS.FIELD_CONFIG)}
               >
                 <span className="ps-nav-icon" aria-hidden="true">
