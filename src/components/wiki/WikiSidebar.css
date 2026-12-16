@@ -216,6 +216,10 @@
 
 /* Narrow widths: the panel becomes a rail so the main column keeps its
    readable measure and the page never scrolls sideways. */
+.wiki-nav--narrow-rail {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .wiki-sidebar {
     width: 56px;
@@ -224,6 +228,10 @@
 
   .wiki-sidebar .wiki-sidebar-scroll {
     display: none;
+  }
+
+  .wiki-sidebar:not(.wiki-sidebar--collapsed) .wiki-nav--narrow-rail {
+    display: flex;
   }
 }
 

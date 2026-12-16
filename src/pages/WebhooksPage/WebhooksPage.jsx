@@ -3,6 +3,7 @@ import { fetchWebhooks, createWebhook, updateWebhook, deleteWebhook, testWebhook
 import { usePermissions } from '../../hooks/usePermissions'
 import { EmptyState } from '../../components/common/EmptyState'
 import { RelativeTime } from '../../components/common/RelativeTime'
+import { useConfirm } from '../../components/common/useConfirm'
 import './WebhooksPage.css'
 import { usePageTitle } from '../../hooks/usePageTitle'
 
@@ -15,6 +16,7 @@ const EVENT_OPTIONS = [
 export function WebhooksPage() {
   usePageTitle('Webhooks')
   const { isAdmin } = usePermissions()
+  const { confirm, confirmDialog } = useConfirm()
   const [webhooks, setWebhooks] = useState([])
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState({ name: '', url: '', secret: '', events: [] })
@@ -85,8 +87,19 @@ export function WebhooksPage() {
   }
 
   async function handleDelete(id) {
-    await deleteWebhook(id)
-    load()
+    const ok = await confirm({
+      title: 'Delete webhook?',
+      message: 'This webhook and its delivery configuration will be permanently removed.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await deleteWebhook(id)
+      load()
+    } catch {
+      // error surfaced by API client
+    }
   }
 
   async function handleTest(id) {
@@ -320,6 +333,7 @@ export function WebhooksPage() {
         </div>
       )}
       </>)}
+      {confirmDialog}
     </section>
   )
 }

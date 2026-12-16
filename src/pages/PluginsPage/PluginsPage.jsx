@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { fetchPlugins, registerPlugin, updatePlugin, deletePlugin } from '../../api/pluginApi'
 import { usePermissions } from '../../hooks/usePermissions'
 import { EmptyState } from '../../components/common/EmptyState'
+import { useConfirm } from '../../components/common/useConfirm'
 import './PluginsPage.css'
 import { usePageTitle } from '../../hooks/usePageTitle'
 
@@ -24,6 +25,7 @@ const SAMPLE_MANIFEST = JSON.stringify(
 export function PluginsPage() {
   usePageTitle('Plugins')
   const { isAdmin } = usePermissions()
+  const { confirm, confirmDialog } = useConfirm()
   const [plugins, setPlugins] = useState([])
   const [showForm, setShowForm] = useState(false)
   const [manifestText, setManifestText] = useState(SAMPLE_MANIFEST)
@@ -63,8 +65,19 @@ export function PluginsPage() {
   }
 
   async function handleDelete(id) {
-    await deletePlugin(id)
-    load()
+    const ok = await confirm({
+      title: 'Remove app/plugin?',
+      message: 'This plugin manifest and its UI contributions will be removed.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await deletePlugin(id)
+      load()
+    } catch (err) {
+      setError(err?.message || 'Failed to delete plugin.')
+    }
   }
 
   return (
@@ -145,6 +158,7 @@ export function PluginsPage() {
           </div>
         ))}
       </div>
+      {confirmDialog}
     </section>
   )
 }

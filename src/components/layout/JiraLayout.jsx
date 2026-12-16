@@ -29,7 +29,7 @@ import { isPathAllowedForRestrictedNav } from '../../utils/restrictedNav'
  * The fragment matters: <Sidebar> and <main> must be DIRECT children of the
  * `.workspace` grid in RootLayout, and a fragment adds no DOM node.
  */
-export function JiraLayout({ collapsed, onCreateProject, projectRefreshKey, hasProjects, loading, error }) {
+export function JiraLayout({ collapsed, onCreateProject, projectRefreshKey, hasProjects, loading, error, onRetry }) {
   const { loaded, hasRestrictedNav } = usePermissions()
   const { pathname } = useLocation()
   // JL-196: a page hidden from a restricted user's left panel is blocked too,
@@ -52,7 +52,16 @@ export function JiraLayout({ collapsed, onCreateProject, projectRefreshKey, hasP
             projects. The gate belongs to the product that needs it, which is
             also why Confluence Lite no longer waits on the tracker to load
             before it will draw a wiki page. */}
-        {error && <p className="banner error" role="alert">{error}</p>}
+        {error && (
+          <div className="banner error" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <span>{error}</span>
+            {onRetry && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         {loading && <LoadingSkeleton />}
         {!loading && (
           <ErrorBoundary>

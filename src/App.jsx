@@ -5,7 +5,7 @@ import Alert from '@mui/material/Alert'
 
 import { fetchIssues } from './api/issueApi'
 import { fetchSprints } from './api/sprintApi'
-import { fetchDashboard, fetchReports, fetchRoadmap, fetchWorkflows, fetchActivity } from './api/dashboardApi'
+import { fetchDashboard, fetchRoadmap, fetchActivity } from './api/dashboardApi'
 import { fetchMembers, fetchProfile } from './api/memberApi'
 import { fetchProjects } from './api/projectApi'
 import { fetchCurrentUser } from './api/authApi'
@@ -35,64 +35,65 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 
 import { LoginPage } from './pages/LoginPage/LoginPage'
 import { ACCEPT_INVITE_PATH, AcceptInvitePage } from './pages/AcceptInvitePage/AcceptInvitePage'
-import { SpacesPage } from './pages/SpacesPage/SpacesPage'
-import { SpaceViewPage } from './pages/SpacesPage/SpaceViewPage' // JL-65: Confluence Lite Spaces
 // JL-153: the three layout levels. RootLayout carries the shared top bar;
 // JiraLayout and ConfluenceLayout are siblings under it, one per product.
 import { RootLayout } from './components/layout/RootLayout'
 import { JiraLayout } from './components/layout/JiraLayout'
 import { ConfluenceLayout } from './components/layout/ConfluenceLayout'
-// JL-152: Confluence Lite pages.
-import { WikiHomePage } from './pages/WikiHomePage/WikiHomePage'
 import { LoadingState } from './components/common/LoadingState'
-import { WikiPageViewer } from './pages/WikiHomePage/WikiPageViewer'
-import { WikiListPage } from './pages/WikiHomePage/WikiListPage'
-import { WikiSearchPage } from './pages/WikiHomePage/WikiSearchPage'
-import { WikiAppsPage } from './pages/WikiHomePage/WikiAppsPage'
 import { RESET_PASSWORD_PATH, ResetPasswordPage } from './pages/ResetPasswordPage/ResetPasswordPage'
-import { DashboardPage } from './pages/DashboardPage/DashboardPage'
-import { BacklogPage } from './pages/BacklogPage/BacklogPage'
-import { BoardPage } from './pages/BoardPage/BoardPage'
-import { ReportsPage } from './pages/ReportsPage/ReportsPage'
-import { ReportBuilderPage } from './pages/ReportBuilderPage/ReportBuilderPage'
-import { RoadmapPage } from './pages/RoadmapPage/RoadmapPage'
-import { IssueListPage } from './pages/ListPage/IssueListPage'
-import { ProfilePage } from './pages/ProfilePage/ProfilePage'
-import { IssueDetailPage } from './pages/IssueDetailPage/IssueDetailPage'
-import { ActiveSprintPage } from './pages/ActiveSprintPage/ActiveSprintPage'
-import { ProjectsPage } from './pages/ProjectsPage/ProjectsPage'
-import { ProjectDetailPage } from './pages/ProjectDetailPage/ProjectDetailPage'
-import { ProjectSettingsPage } from './pages/ProjectSettingsPage/ProjectSettingsPage'
 import { NotFoundPage } from './pages/NotFoundPage/NotFoundPage'
-import { WorkflowEditorPage } from './pages/WorkflowEditorPage/WorkflowEditorPage'
-import { TeamsPage } from './pages/TeamsPage/TeamsPage'
-// JL-419: Atlassian-style teams. NOT TeamsPage above, which is the workspace
-// member directory (the naming collision is JL-425's to resolve).
-import { TeamDirectoryPage } from './pages/TeamDirectoryPage/TeamDirectoryPage'
-import { TeamProfilePage } from './pages/TeamProfilePage/TeamProfilePage'
-import { FiltersPage } from './pages/FiltersPage/FiltersPage'
-import { ProjectSummaryPage } from './pages/ProjectSummaryPage/ProjectSummaryPage'
-import { ActivityFeedPage } from './pages/ActivityFeedPage/ActivityFeedPage'
-import { WikiPage } from './pages/WikiPage/WikiPage'
-import { WebhooksPage } from './pages/WebhooksPage/WebhooksPage'
-import { InboundEmailPage } from './pages/InboundEmailPage/InboundEmailPage'
-import { SharedDashboardsPage } from './pages/SharedDashboardsPage/SharedDashboardsPage'
-import { CrossProjectBoardPage } from './pages/CrossProjectBoardPage/CrossProjectBoardPage'
-import { AutomationPage } from './pages/AutomationPage/AutomationPage'
-import { UserManagementPage } from './pages/UserManagementPage/UserManagementPage'
-import { AuditLogPage } from './pages/AuditLogPage/AuditLogPage'
-import { BiExportPage } from './pages/BiExportPage/BiExportPage'
-import { ReleasesPage } from './pages/ReleasesPage/ReleasesPage'
-import { GoalsPage } from './pages/GoalsPage/GoalsPage'
-import { AssetsPage } from './pages/AssetsPage/AssetsPage'
-import { QueuesPage } from './pages/QueuesPage/QueuesPage'
-import { IncidentsPage } from './pages/IncidentsPage/IncidentsPage'
-import { PortfolioPage } from './pages/PortfolioPage/PortfolioPage'
-import { KnowledgeBasePage } from './pages/KnowledgeBasePage/KnowledgeBasePage'
-import { MarketplacePage } from './pages/MarketplacePage/MarketplacePage'
-import { PortalPage } from './pages/PortalPage/PortalPage'
-import { AdvancedRoadmapPage } from './pages/AdvancedRoadmapPage/AdvancedRoadmapPage'
-import { PluginsPage } from './pages/PluginsPage/PluginsPage'
+
+// JL-512: lazy-load authenticated page routes so the initial bundle does not
+// eagerly pull all 50+ pages (~25k LOC) on first load.
+const lazyPage = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })))
+
+const SpacesPage = lazyPage(() => import('./pages/SpacesPage/SpacesPage'), 'SpacesPage')
+const SpaceViewPage = lazyPage(() => import('./pages/SpacesPage/SpaceViewPage'), 'SpaceViewPage')
+const WikiHomePage = lazyPage(() => import('./pages/WikiHomePage/WikiHomePage'), 'WikiHomePage')
+const WikiPageViewer = lazyPage(() => import('./pages/WikiHomePage/WikiPageViewer'), 'WikiPageViewer')
+const WikiListPage = lazyPage(() => import('./pages/WikiHomePage/WikiListPage'), 'WikiListPage')
+const WikiSearchPage = lazyPage(() => import('./pages/WikiHomePage/WikiSearchPage'), 'WikiSearchPage')
+const WikiAppsPage = lazyPage(() => import('./pages/WikiHomePage/WikiAppsPage'), 'WikiAppsPage')
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage/DashboardPage'), 'DashboardPage')
+const BacklogPage = lazyPage(() => import('./pages/BacklogPage/BacklogPage'), 'BacklogPage')
+const BoardPage = lazyPage(() => import('./pages/BoardPage/BoardPage'), 'BoardPage')
+const ReportsPage = lazyPage(() => import('./pages/ReportsPage/ReportsPage'), 'ReportsPage')
+const ReportBuilderPage = lazyPage(() => import('./pages/ReportBuilderPage/ReportBuilderPage'), 'ReportBuilderPage')
+const RoadmapPage = lazyPage(() => import('./pages/RoadmapPage/RoadmapPage'), 'RoadmapPage')
+const IssueListPage = lazyPage(() => import('./pages/ListPage/IssueListPage'), 'IssueListPage')
+const ProfilePage = lazyPage(() => import('./pages/ProfilePage/ProfilePage'), 'ProfilePage')
+const IssueDetailPage = lazyPage(() => import('./pages/IssueDetailPage/IssueDetailPage'), 'IssueDetailPage')
+const ActiveSprintPage = lazyPage(() => import('./pages/ActiveSprintPage/ActiveSprintPage'), 'ActiveSprintPage')
+const ProjectsPage = lazyPage(() => import('./pages/ProjectsPage/ProjectsPage'), 'ProjectsPage')
+const ProjectSettingsPage = lazyPage(() => import('./pages/ProjectSettingsPage/ProjectSettingsPage'), 'ProjectSettingsPage')
+const WorkflowEditorPage = lazyPage(() => import('./pages/WorkflowEditorPage/WorkflowEditorPage'), 'WorkflowEditorPage')
+const TeamsPage = lazyPage(() => import('./pages/TeamsPage/TeamsPage'), 'TeamsPage')
+const TeamDirectoryPage = lazyPage(() => import('./pages/TeamDirectoryPage/TeamDirectoryPage'), 'TeamDirectoryPage')
+const TeamProfilePage = lazyPage(() => import('./pages/TeamProfilePage/TeamProfilePage'), 'TeamProfilePage')
+const FiltersPage = lazyPage(() => import('./pages/FiltersPage/FiltersPage'), 'FiltersPage')
+const ProjectSummaryPage = lazyPage(() => import('./pages/ProjectSummaryPage/ProjectSummaryPage'), 'ProjectSummaryPage')
+const ActivityFeedPage = lazyPage(() => import('./pages/ActivityFeedPage/ActivityFeedPage'), 'ActivityFeedPage')
+const WikiPage = lazyPage(() => import('./pages/WikiPage/WikiPage'), 'WikiPage')
+const WebhooksPage = lazyPage(() => import('./pages/WebhooksPage/WebhooksPage'), 'WebhooksPage')
+const InboundEmailPage = lazyPage(() => import('./pages/InboundEmailPage/InboundEmailPage'), 'InboundEmailPage')
+const SharedDashboardsPage = lazyPage(() => import('./pages/SharedDashboardsPage/SharedDashboardsPage'), 'SharedDashboardsPage')
+const CrossProjectBoardPage = lazyPage(() => import('./pages/CrossProjectBoardPage/CrossProjectBoardPage'), 'CrossProjectBoardPage')
+const AutomationPage = lazyPage(() => import('./pages/AutomationPage/AutomationPage'), 'AutomationPage')
+const UserManagementPage = lazyPage(() => import('./pages/UserManagementPage/UserManagementPage'), 'UserManagementPage')
+const AuditLogPage = lazyPage(() => import('./pages/AuditLogPage/AuditLogPage'), 'AuditLogPage')
+const BiExportPage = lazyPage(() => import('./pages/BiExportPage/BiExportPage'), 'BiExportPage')
+const ReleasesPage = lazyPage(() => import('./pages/ReleasesPage/ReleasesPage'), 'ReleasesPage')
+const GoalsPage = lazyPage(() => import('./pages/GoalsPage/GoalsPage'), 'GoalsPage')
+const AssetsPage = lazyPage(() => import('./pages/AssetsPage/AssetsPage'), 'AssetsPage')
+const QueuesPage = lazyPage(() => import('./pages/QueuesPage/QueuesPage'), 'QueuesPage')
+const IncidentsPage = lazyPage(() => import('./pages/IncidentsPage/IncidentsPage'), 'IncidentsPage')
+const PortfolioPage = lazyPage(() => import('./pages/PortfolioPage/PortfolioPage'), 'PortfolioPage')
+const KnowledgeBasePage = lazyPage(() => import('./pages/KnowledgeBasePage/KnowledgeBasePage'), 'KnowledgeBasePage')
+const MarketplacePage = lazyPage(() => import('./pages/MarketplacePage/MarketplacePage'), 'MarketplacePage')
+const PortalPage = lazyPage(() => import('./pages/PortalPage/PortalPage'), 'PortalPage')
+const AdvancedRoadmapPage = lazyPage(() => import('./pages/AdvancedRoadmapPage/AdvancedRoadmapPage'), 'AdvancedRoadmapPage')
+const PluginsPage = lazyPage(() => import('./pages/PluginsPage/PluginsPage'), 'PluginsPage')
 
 import './styles/variables.css'
 import './styles/theme.css'
@@ -169,28 +170,53 @@ function AppContent() {
     onShowHelp: () => setShowShortcuts(true),
   })
 
-  useEffect(() => {
+  // JL-512: drop the 2 discarded fetches (fetchReports, fetchWorkflows) and
+  // isolate per-slice failures with Promise.allSettled + a retryable loader.
+  const loadBootstrap = useCallback(() => {
     if (!isAuthenticated) return
     setAppLoading(true)
     setAppError('')
-    Promise.all([
-      fetchDashboard(), fetchIssues(), fetchReports(), fetchRoadmap(),
-      fetchWorkflows(), fetchSprints(), fetchProfile(), fetchMembers(), fetchActivity(),
-      fetchProjects(), fetchCurrentUser(),
+    Promise.allSettled([
+      fetchDashboard(),
+      fetchIssues(),
+      fetchRoadmap(),
+      fetchSprints(),
+      fetchProfile(),
+      fetchMembers(),
+      fetchActivity(),
+      fetchProjects(),
+      fetchCurrentUser(),
     ])
-      .then(([dashboardData, issuesData, , roadmapData, , sprintsData, profileData, membersData, activityData, projectsData, currentUserData]) => {
-        loadAppData({ dashboard: dashboardData, roadmap: roadmapData, activity: activityData })
-        loadIssues(issuesData)
-        loadSprints(sprintsData)
-        loadProfile(profileData)
-        loadMembers(membersData)
-        loadCurrentMember(currentUserData)
-        setHasProjects(Array.isArray(projectsData) && projectsData.length > 0)
+      .then((results) => {
+        const [
+          dashboardRes, issuesRes, roadmapRes, sprintsRes,
+          profileRes, membersRes, activityRes, projectsRes, currentUserRes,
+        ] = results
+        const firstError = results.find((r) => r.status === 'rejected')
+        loadAppData({
+          dashboard: dashboardRes.status === 'fulfilled' ? dashboardRes.value : null,
+          roadmap: roadmapRes.status === 'fulfilled' ? roadmapRes.value : null,
+          activity: activityRes.status === 'fulfilled' ? activityRes.value : null,
+        })
+        if (issuesRes.status === 'fulfilled') loadIssues(issuesRes.value)
+        if (sprintsRes.status === 'fulfilled') loadSprints(sprintsRes.value)
+        if (profileRes.status === 'fulfilled') loadProfile(profileRes.value)
+        if (membersRes.status === 'fulfilled') loadMembers(membersRes.value)
+        if (currentUserRes.status === 'fulfilled') loadCurrentMember(currentUserRes.value)
+        if (projectsRes.status === 'fulfilled') {
+          setHasProjects(Array.isArray(projectsRes.value) && projectsRes.value.length > 0)
+        }
         loadNotifications()
+        if (firstError) {
+          setAppError(firstError.reason?.message || 'Some workspace data failed to load.')
+        }
       })
-      .catch((loadError) => setAppError(loadError.message))
       .finally(() => setAppLoading(false))
   }, [isAuthenticated, loadAppData, loadIssues, loadSprints, loadProfile, loadMembers, loadCurrentMember, setAppLoading, setAppError, loadNotifications])
+
+  useEffect(() => {
+    loadBootstrap()
+  }, [loadBootstrap])
 
   // JL-361: the invitation email links here. It has to resolve for a signed-out
   // invitee (they have no account yet), so it is checked ahead of the login
@@ -223,6 +249,7 @@ function AppContent() {
         property of the route tree rather than a rule each component has to
         remember.
       */}
+      <Suspense fallback={<LoadingState label="Loading page…" variant="skeleton" rows={6} />}>
       <Routes>
         <Route
           element={(
@@ -278,6 +305,7 @@ function AppContent() {
                 hasProjects={hasProjects}
                 loading={loading}
                 error={error}
+                onRetry={loadBootstrap}
               />
             )}
           >
@@ -369,7 +397,8 @@ function AppContent() {
           </Route>
         </Route>
       </Routes>
-      <MobileBottomNav onCreate={() => setShowCreate(true)} />
+      </Suspense>
+      <MobileBottomNav onCreate={() => setShowCreate(true)} hasProjects={hasProjects} />
       {showCreate && <CreateIssueModal onClose={() => setShowCreate(false)} />}
       <KeyboardShortcutsDialog open={showShortcuts} onClose={() => setShowShortcuts(false)} />
       {showCreateProject && <CreateProjectModal onClose={() => setShowCreateProject(false)} onProjectCreated={() => { setProjectRefreshKey((k) => k + 1); setHasProjects(true) }} />}

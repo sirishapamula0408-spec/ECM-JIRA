@@ -8,6 +8,7 @@ import { GadgetBoard } from '../../components/dashboard/GadgetBoard'
 import { usePermissions } from '../../hooks/usePermissions'
 import { RelativeTime } from '../../components/common/RelativeTime'
 import { EmptyState } from '../../components/common/EmptyState'
+import { useConfirm } from '../../components/common/useConfirm'
 import './SharedDashboardsPage.css'
 import { usePageTitle } from '../../hooks/usePageTitle'
 
@@ -15,6 +16,7 @@ export function SharedDashboardsPage() {
   usePageTitle('Shared Dashboards')
   const { authUser } = useAuth()
   const { canCreateIssue: canManageDashboards } = usePermissions()
+  const { confirm, confirmDialog } = useConfirm()
   const [dashboards, setDashboards] = useState([])
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', visibility: 'private' })
@@ -64,6 +66,13 @@ export function SharedDashboardsPage() {
   }
 
   async function handleDelete(id) {
+    const ok = await confirm({
+      title: 'Delete dashboard?',
+      message: 'This shared dashboard will be permanently deleted.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     // JL-342: the API now returns 403 (not owner) / 404 (already gone) instead
     // of a false success. A 403 surfaces via the api client's permission-denied
     // snackbar; either way, re-fetch so the list reflects the server's truth.
@@ -203,6 +212,7 @@ export function SharedDashboardsPage() {
           </div>
         </div>
       )}
+      {confirmDialog}
     </section>
   )
 }

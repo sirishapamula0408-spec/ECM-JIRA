@@ -17,6 +17,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import DownloadIcon from '@mui/icons-material/Download'
 import { PRIORITIES } from '../../constants'
 import { usePermissions } from '../../hooks/usePermissions'
+import { useConfirm } from '../../components/common/useConfirm'
 import { downloadReportCsv } from '../../api/dashboardApi'
 import {
   fetchSlaPolicies,
@@ -50,6 +51,7 @@ function IssueRows({ rows }) {
 
 export function SlaPanel({ projectId }) {
   const { isAdmin } = usePermissions(projectId ? Number(projectId) : undefined)
+  const { confirm, confirmDialog } = useConfirm()
   const [report, setReport] = useState(null)
   const [policies, setPolicies] = useState([])
   const [loading, setLoading] = useState(false)
@@ -97,6 +99,13 @@ export function SlaPanel({ projectId }) {
   }
 
   const handleDelete = async (id) => {
+    const ok = await confirm({
+      title: 'Delete SLA policy?',
+      message: 'Remove this SLA target policy from the project?',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await deleteSlaPolicy(id)
       load()
@@ -232,6 +241,7 @@ export function SlaPanel({ projectId }) {
           </Stack>
         </div>
       )}
+      {confirmDialog}
     </article>
   )
 }

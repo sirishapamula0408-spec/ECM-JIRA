@@ -55,13 +55,13 @@ export function ConfirmDialog({
         </DialogContent>
       )}
       <DialogActions>
-        <Button onClick={onCancel} disabled={busy} color="inherit">
+        <Button onClick={onCancel} disabled={busy} autoFocus={danger} color="inherit">
           {cancelLabel}
         </Button>
         <Button
           onClick={onConfirm}
           disabled={busy}
-          autoFocus
+          autoFocus={!danger}
           variant="contained"
           color={danger ? 'error' : 'primary'}
         >

@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import ViewColumnIcon from '@mui/icons-material/ViewColumn'
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted'
 import AddCircleIcon from '@mui/icons-material/AddCircle'
@@ -13,13 +13,19 @@ import './MobileBottomNav.css'
  * A bottom navigation bar shown only on small screens (< 768px, controlled via CSS).
  * Provides quick access to the key destinations plus a Create action.
  */
-export function MobileBottomNav({ onCreate }) {
+export function MobileBottomNav({ onCreate, hasProjects = true }) {
+  // JL-516: MobileBottomNav is Jira-specific — do not leak into Confluence Lite routes.
+  const { pathname } = useLocation()
   // JL-196: the global Board and Backlog are blocked for a restricted user
   // (Dashboard + Projects only), so they get a Projects entry instead.
   const { hasRestrictedNav } = usePermissions()
+  if (pathname.startsWith('/wiki') || pathname.startsWith('/spaces')) {
+    return null
+  }
+  const showProjectsOnly = hasRestrictedNav || !hasProjects
   return (
     <nav className="mobile-bottom-nav" role="navigation" aria-label="Mobile navigation">
-      {hasRestrictedNav ? (
+      {showProjectsOnly ? (
       <NavLink
         to="/projects"
         className={({ isActive }) => (isActive ? 'mobile-bottom-nav-item active' : 'mobile-bottom-nav-item')}

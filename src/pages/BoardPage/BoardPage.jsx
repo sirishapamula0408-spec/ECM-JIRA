@@ -617,7 +617,12 @@ export function BoardPage() {
 
       {/* Board settings panel */}
       {isSettingsOpen && (
-        <div className="board-settings-panel" role="dialog" aria-label="Board settings">
+        <div
+          className="board-settings-panel"
+          role="dialog"
+          aria-label="Board settings"
+          onKeyDown={(e) => { if (e.key === 'Escape') setIsSettingsOpen(false) }}
+        >
           <h3>Board configuration</h3>
           <div className="board-settings-row">
             <label htmlFor="settings-swimlane">Group swimlanes by</label>

@@ -360,11 +360,21 @@ export function ProjectSettingsPage() {
   }
 
   async function handleDeletePriority(id) {
+    const ok = await confirm({
+      title: 'Delete priority?',
+      message: 'Issues using this priority may be affected. This action cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     setFieldsBusy(true)
+    setFieldsError('')
     try {
       await deletePriority(id)
       setPriorities((prev) => prev.filter((p) => p.id !== id))
-    } catch { /* ignore */ }
+    } catch (err) {
+      setFieldsError(err?.message || 'Failed to delete priority.')
+    }
     setFieldsBusy(false)
   }
 
@@ -384,11 +394,21 @@ export function ProjectSettingsPage() {
   }
 
   async function handleDeleteStatus(id) {
+    const ok = await confirm({
+      title: 'Delete status?',
+      message: 'Remove this status from the project? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     setFieldsBusy(true)
+    setFieldsError('')
     try {
       await deleteStatus(id)
       setStatuses((prev) => prev.filter((s) => s.id !== id))
-    } catch { /* ignore */ }
+    } catch (err) {
+      setFieldsError(err?.message || 'Failed to delete status.')
+    }
     setFieldsBusy(false)
   }
 
@@ -439,11 +459,21 @@ export function ProjectSettingsPage() {
   }
 
   async function handleDeleteComponent(id) {
+    const ok = await confirm({
+      title: 'Delete component?',
+      message: 'Remove this component from the project? This action cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     setFieldsBusy(true)
+    setFieldsError('')
     try {
       await deleteComponent(projectId, id)
       setComponents((prev) => prev.filter((c) => c.id !== id))
-    } catch { /* ignore */ }
+    } catch (err) {
+      setFieldsError(err?.message || 'Failed to delete component.')
+    }
     setFieldsBusy(false)
   }
 
@@ -466,6 +496,13 @@ export function ProjectSettingsPage() {
   }
 
   async function handleDeleteSecurityLevel(id) {
+    const ok = await confirm({
+      title: 'Delete security level?',
+      message: 'Remove this security level? Issues assigned to it will lose this restriction.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
     setLevelBusy(true)
     try {
       await deleteSecurityLevel(id)
