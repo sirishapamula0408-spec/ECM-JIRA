@@ -178,3 +178,10 @@ Copy `.env.example` to `.env`. Key variables: `PORT`, `DATABASE_URL`, `JWT_SECRE
 - **`validateUpload` in `server/routes/attachments.js` is the only upload validator (JL-164).** It takes a limits object (`extensions`, `mimeTypes`, `maxBytes`, `oversizeMessage`) whose defaults reproduce the attachment behaviour exactly; the Document Store passes its own wider allowlist and larger cap. `DENIED_EXTENSIONS` (executables) is enforced on every call regardless. Need a new accepted type? Extend the relevant set — do not fork the function.
 - Automation actions apply directly to the DB and never re-invoke the engine — this keeps `transition` actions from causing trigger loops
 - Deleting an issue cascades to labels/links/worklogs/attachments/custom-field-values/subtasks via `ON DELETE CASCADE`; `activity.issue_id` is `ON DELETE SET NULL`
+
+## Design System (JL-437 / JL-441)
+
+- **Single source of truth for tokens:** `src/styles/variables.css` defines the canonical colour, typography, spacing, radius, and z-index tokens; `src/styles/theme.css` overrides dark-mode semantic tokens under `.app-theme-dark`; `src/theme/muiTheme.js` mirrors those tokens in **px** for MUI components.
+- **Typography:** Self-hosted Inter variable font (`--font-family-sans`), 14px base, `--font-weight-heading: 600`, `--letter-spacing-caps: 0.05em`. Stylelint + `TypographyTokens.JL394.test.js` enforce 0 literal font declarations across `src/**/*.css`.
+- **Shared primitives (reuse, do not re-create):** `ConfirmDialog` + `useConfirm`, `EmptyState`, `LoadingState`, `ErrorState`, `StatusLozenge`, `StatCard`, `ProjectAvatar`, `PriorityBadge`, `FormField`, `useModalDialog`, `Topbar`, `Sidebar`.
+- **Automated guard (`src/test/DesignTokens.JL441.test.js`):** Dynamically scans `src/pages/**/*.css` from disk, enforces a frozen colour-literal ratchet (can only shrink, never grow), verifies `variables.css` ↔ `muiTheme.js` token sync, and includes a known-bad self-test.
